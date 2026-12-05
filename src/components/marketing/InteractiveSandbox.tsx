@@ -46,13 +46,6 @@ interface InteractiveSandboxProps {
   embedded?: boolean;
 }
 
-const VALID_TABS: SandboxTab[] = ["overview", "maintenance", "cleaning", "parking", "rent"];
-
-export function parseSandboxTab(raw?: string | null): SandboxTab {
-  if (raw && VALID_TABS.includes(raw as SandboxTab)) return raw as SandboxTab;
-  return "overview";
-}
-
 function usd(v: number) {
   return `$${Math.round(v).toLocaleString("en-US")}`;
 }

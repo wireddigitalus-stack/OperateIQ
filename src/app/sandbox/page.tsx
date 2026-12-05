@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { TRIAL_DAYS } from "@/lib/plans";
-import InteractiveSandbox, { parseSandboxTab } from "@/components/marketing/InteractiveSandbox";
+import { parseSandboxTab } from "@/lib/sandbox-data";
+import InteractiveSandbox from "@/components/marketing/InteractiveSandbox";
 
 export const metadata: Metadata = {
   title: `Interactive 35-Unit Property Management Sandbox (No Signup) | ${BRAND.name}`,

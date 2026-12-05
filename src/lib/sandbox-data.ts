@@ -3,6 +3,13 @@
 
 export type SandboxTab = "overview" | "maintenance" | "cleaning" | "parking" | "rent";
 
+const VALID_SANDBOX_TABS: SandboxTab[] = ["overview", "maintenance", "cleaning", "parking", "rent"];
+
+export function parseSandboxTab(raw?: string | null): SandboxTab {
+  if (raw && VALID_SANDBOX_TABS.includes(raw as SandboxTab)) return raw as SandboxTab;
+  return "overview";
+}
+
 export type UnitStatus = "occupied" | "turnover" | "ready";
 export type RentStatus = "paid" | "due" | "late" | "vacant";
 export type PaymentMethod = "Zelle" | "Check" | "ACH" | "Venmo" | "Cash" | "—";
