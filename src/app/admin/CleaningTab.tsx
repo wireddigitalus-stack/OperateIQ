@@ -8,6 +8,7 @@ import {
 import PrintButton from "./PrintButton";
 import MicButton from "@/components/MicButton";
 import { compressImageFile, formatFileSize } from "@/lib/image-compression";
+import TurnoverChecklistsSection from "./TurnoverChecklistsSection";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -112,7 +113,7 @@ const STATUS_ICON: Record<string, React.ReactNode> = {
 
 // ─── Summary Banner ───────────────────────────────────────────────────────────
 
-function SummaryBanner({ assignments, today }: { assignments: Assignment[]; today: string }) {
+function SummaryBanner({ assignments, today, orgSlug }: { assignments: Assignment[]; today: string; orgSlug?: string }) {
   const todayA = assignments.filter(a => a.scheduledDate === today);
   const done = todayA.filter(a => a.status === "done");
   const pending = todayA.filter(a => a.status === "pending");
@@ -138,7 +139,7 @@ function SummaryBanner({ assignments, today }: { assignments: Assignment[]; toda
           </div>
         </div>
         <a
-          href="/staff/cleaning"
+          href={orgSlug ? `/staff/cleaning?org=${encodeURIComponent(orgSlug)}` : "/staff/cleaning"}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all hover:opacity-75 flex-shrink-0"
@@ -914,7 +915,7 @@ function WorkerLegend({ assignments, workerIndex }: { assignments: Assignment[];
 
 // ─── Main CleaningTab ─────────────────────────────────────────────────────────
 
-export default function CleaningTab({ currentUserName, currentUserEmail }: { currentUserName?: string; currentUserEmail?: string }) {
+export default function CleaningTab({ currentUserName, currentUserEmail, orgSlug }: { currentUserName?: string; currentUserEmail?: string; orgSlug?: string }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [orgProperties, setOrgProperties] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1030,7 +1031,12 @@ export default function CleaningTab({ currentUserName, currentUserEmail }: { cur
         />
       )}
 
-      <SummaryBanner assignments={assignments} today={today} />
+      <SummaryBanner assignments={assignments} today={today} orgSlug={orgSlug} />
+
+      <TurnoverChecklistsSection
+        properties={allProperties}
+        cleaners={Array.from(new Set(assignments.map(a => a.workerName).filter(Boolean)))}
+      />
 
       {/* Setup error */}
       {setupError && !loading && (

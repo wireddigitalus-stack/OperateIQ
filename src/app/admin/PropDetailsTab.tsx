@@ -14,6 +14,7 @@ import PortfolioOverviewCard from "./PortfolioOverviewCard";
 import PortfolioHistoryChart from "./PortfolioHistoryChart";
 import IntakeStagingModal from "./IntakeStagingModal";
 import UnitRosterSection from "./UnitRosterSection";
+import ParkingGridSection from "./ParkingGridSection";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1948,6 +1949,29 @@ export default function PropDetailsTab() {
         />
       )}
       
+      {/* Visual Parking Lot Grid (Stalls, Plates, Permits, Violations & Revenue) */}
+      {!loading && (
+        <ParkingGridSection
+          properties={allProperties.map((p) => ({
+            id: p.id,
+            name: p.name,
+            displayName: detailMap[p.id]?.display_name || p.name,
+          }))}
+          tenants={tenants.map((t) => ({
+            id: t.id,
+            name: t.name,
+            building: t.building,
+            unit: t.unit,
+            status: t.status,
+          }))}
+          selectedPropertyName={
+            selectedPropertyId !== "all"
+              ? allProperties.find((p) => p.id === selectedPropertyId)?.name || null
+              : null
+          }
+        />
+      )}
+
       {/* ── Parking Lots Section ── */}
       <div className="mt-12 mb-8">
         <div className="flex items-center justify-between mb-4">
