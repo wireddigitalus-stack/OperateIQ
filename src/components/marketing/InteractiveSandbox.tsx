@@ -26,6 +26,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  buildCashFlowSeries,
   INITIAL_CLEANING_TASKS,
   INITIAL_PARKING_STALLS,
   INITIAL_TICKETS,
@@ -43,6 +44,7 @@ import {
   type TicketStatus,
 } from "@/lib/sandbox-data";
 import { TRIAL_DAYS } from "@/lib/plans";
+import CashFlowChart, { type AssetMixSlice } from "@/components/marketing/CashFlowChart";
 
 interface InteractiveSandboxProps {
   initialTab?: SandboxTab;
@@ -155,6 +157,7 @@ export default function InteractiveSandbox({
       occupancyPct,
       scheduledRent,
       collectedRent,
+      pendingRent: Math.max(0, scheduledRent - collectedRent),
       collectionPct,
       unpaidCount,
       openTicketCount: openTickets.length,
@@ -166,6 +169,42 @@ export default function InteractiveSandbox({
       monthlyParkingRev,
     };
   }, [scopedUnits, scopedTickets, scopedStalls]);
+
+  const cashFlowSeries = useMemo(
+    () => buildCashFlowSeries(assetFilter, metrics.collectedRent, metrics.monthlyParkingRev),
+    [assetFilter, metrics.collectedRent, metrics.monthlyParkingRev]
+  );
+
+  const assetBreakdown = useMemo<AssetMixSlice[]>(() => {
+    const sumFor = (kind: "apartments" | "commercial" | "residential") => {
+      const rent = units
+        .filter((u) => u.assetType === kind && u.status === "occupied" && u.rentStatus === "paid")
+        .reduce((s, u) => s + u.monthlyRent, 0);
+      const park = stalls
+        .filter((st) => st.assetType === kind && st.status === "assigned")
+        .reduce((s, st) => s + st.monthlyFee, 0);
+      return rent + park;
+    };
+
+    if (assetFilter === "all") {
+      return [
+        { label: "Apartments (24)", amount: sumFor("apartments"), tone: "sky" },
+        { label: "Commercial (6)", amount: sumFor("commercial"), tone: "amber" },
+        { label: "Residential (5)", amount: sumFor("residential"), tone: "emerald" },
+      ];
+    }
+
+    const slices: AssetMixSlice[] = [
+      { label: "Collected Rent", amount: metrics.collectedRent, tone: "emerald" },
+    ];
+    if (metrics.monthlyParkingRev > 0) {
+      slices.push({ label: "Parking Permits", amount: metrics.monthlyParkingRev, tone: "sky" });
+    }
+    if (metrics.pendingRent > 0) {
+      slices.push({ label: "Pending Rent Due", amount: metrics.pendingRent, tone: "amber" });
+    }
+    return slices;
+  }, [assetFilter, units, stalls, metrics.collectedRent, metrics.monthlyParkingRev, metrics.pendingRent]);
 
   const openTicketsByUnit = useMemo(() => {
     const map = new Map<string, SandboxTicket[]>();
@@ -734,11 +773,22 @@ export default function InteractiveSandbox({
         <div className="p-4 sm:p-6">
           {/* ── TAB 1: 35-UNIT BUILDING OVERVIEW ── */}
           {activeTab === "overview" && (
-            <div className="grid gap-5 lg:grid-cols-12">
+            <div className="space-y-5">
+              {/* Modern Live 6-Month Cash Flow & Asset-Mix NOI Panel */}
+              <CashFlowChart
+                data={cashFlowSeries}
+                variant="full"
+                pendingRentUpside={metrics.pendingRent}
+                parkingMonthly={metrics.monthlyParkingRev}
+                assetBreakdown={assetBreakdown}
+                onQuickCollectClick={() => setActiveTab("rent")}
+              />
+
+              <div className="grid gap-5 lg:grid-cols-12">
               <div className="lg:col-span-8 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-white">35-Unit Floor Matrix · Click Any Unit</h3>
+                    <h3 className="text-sm font-bold text-white">Portfolio Unit Matrix · Click Any Unit</h3>
                     <p className="text-[11px] text-slate-400">
                       Live rent status, active turnovers, parking stall badges &amp; open ticket dots
                     </p>
@@ -746,7 +796,7 @@ export default function InteractiveSandbox({
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
-                        ["all", "All 35"],
+                        ["all", `All (${metrics.totalUnits})`],
                         ["unpaid", `Rent Due (${metrics.unpaidCount})`],
                         ["turnover", "Turnovers"],
                         ["ticket", "Has Ticket"],
@@ -974,6 +1024,7 @@ export default function InteractiveSandbox({
                     <Wrench size={13} className="text-sky-400" /> + Log Maintenance Ticket
                   </button>
                 </div>
+              </div>
               </div>
             </div>
           )}
@@ -1595,6 +1646,12 @@ export default function InteractiveSandbox({
           {/* ── TAB 5: INTERACTIVE OFF-PLATFORM RENT ROLL ── */}
           {activeTab === "rent" && (
             <div className="space-y-4">
+              <CashFlowChart
+                data={cashFlowSeries}
+                variant="compact"
+                pendingRentUpside={metrics.pendingRent}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white">Off-Platform Rent Roll · Zero Transaction Fees</h3>

@@ -427,3 +427,111 @@ export const INITIAL_PARKING_STALLS: SandboxParkingStall[] = [
   { id: "V-03", zone: "visitor", assetType: "apartments", status: "violation", unit: null, holderName: "Expired Visitor Pass", vehicle: "Black Dodge Charger", plate: "VLT-772", permitNo: "TMP-02 (EXP)", monthlyFee: 0, note: "Pass expired 48h ago — click to resolve" },
   { id: "V-04", zone: "visitor", assetType: "residential", status: "open", unit: null, holderName: null, vehicle: null, plate: null, permitNo: null, monthlyFee: 0, note: "Overflow contractor / guest stall" },
 ];
+
+export interface CashFlowPoint {
+  month: string;
+  fullMonth: string;
+  inflow: number;
+  expenses: number;
+  net: number;
+  isLive?: boolean;
+}
+
+interface HistoricalMonthSeed {
+  month: string;
+  fullMonth: string;
+  apartments: { inflow: number; expenses: number };
+  commercial: { inflow: number; expenses: number };
+  residential: { inflow: number; expenses: number };
+}
+
+const HISTORICAL_CASH_FLOW: HistoricalMonthSeed[] = [
+  {
+    month: "Jul",
+    fullMonth: "July",
+    apartments: { inflow: 24600, expenses: 8950 },
+    commercial: { inflow: 12950, expenses: 3820 },
+    residential: { inflow: 5480, expenses: 1940 },
+  },
+  {
+    month: "Aug",
+    fullMonth: "August",
+    apartments: { inflow: 25450, expenses: 9210 },
+    commercial: { inflow: 13400, expenses: 3950 },
+    residential: { inflow: 5820, expenses: 2120 },
+  },
+  {
+    month: "Sep",
+    fullMonth: "September",
+    apartments: { inflow: 26380, expenses: 8680 },
+    commercial: { inflow: 14250, expenses: 3710 },
+    residential: { inflow: 6120, expenses: 1860 },
+  },
+  {
+    month: "Oct",
+    fullMonth: "October",
+    apartments: { inflow: 26920, expenses: 8790 },
+    commercial: { inflow: 14850, expenses: 3680 },
+    residential: { inflow: 6290, expenses: 1790 },
+  },
+  {
+    month: "Nov",
+    fullMonth: "November",
+    apartments: { inflow: 27540, expenses: 8420 },
+    commercial: { inflow: 15280, expenses: 3590 },
+    residential: { inflow: 6410, expenses: 1740 },
+  },
+];
+
+const CURRENT_MONTH_BASE_EXPENSES: Record<AssetType, number> = {
+  apartments: 8190,
+  commercial: 3520,
+  residential: 1690,
+};
+
+/**
+ * Builds a 6-month Cash Flow series (Jul–Nov historical + live Dec) scoped to the
+ * active asset-mix filter, reacting in real time to logged rent payments & parking assignments.
+ */
+export function buildCashFlowSeries(
+  filter: PortfolioFilter,
+  liveCollectedRent: number,
+  liveParkingRevenue: number
+): CashFlowPoint[] {
+  const historical: CashFlowPoint[] = HISTORICAL_CASH_FLOW.map((row) => {
+    const inflow =
+      filter === "all"
+        ? row.apartments.inflow + row.commercial.inflow + row.residential.inflow
+        : row[filter].inflow;
+    const expenses =
+      filter === "all"
+        ? row.apartments.expenses + row.commercial.expenses + row.residential.expenses
+        : row[filter].expenses;
+    return {
+      month: row.month,
+      fullMonth: row.fullMonth,
+      inflow,
+      expenses,
+      net: inflow - expenses,
+    };
+  });
+
+  const liveInflow = liveCollectedRent + liveParkingRevenue;
+  const liveExpenses =
+    filter === "all"
+      ? CURRENT_MONTH_BASE_EXPENSES.apartments +
+        CURRENT_MONTH_BASE_EXPENSES.commercial +
+        CURRENT_MONTH_BASE_EXPENSES.residential
+      : CURRENT_MONTH_BASE_EXPENSES[filter];
+
+  historical.push({
+    month: "Dec",
+    fullMonth: "December (Live)",
+    inflow: liveInflow,
+    expenses: liveExpenses,
+    net: liveInflow - liveExpenses,
+    isLive: true,
+  });
+
+  return historical;
+}

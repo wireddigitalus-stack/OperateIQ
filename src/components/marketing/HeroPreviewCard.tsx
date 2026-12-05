@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  buildCashFlowSeries,
   INITIAL_CLEANING_TASKS,
   INITIAL_PARKING_STALLS,
   INITIAL_TICKETS,
@@ -32,6 +33,7 @@ import {
   type SandboxTicket,
   type SandboxUnit,
 } from "@/lib/sandbox-data";
+import CashFlowChart from "@/components/marketing/CashFlowChart";
 
 type CompactTab = "portfolio" | "ops" | "parking";
 
@@ -126,6 +128,7 @@ export default function HeroPreviewCard() {
     const colPct = scheduled > 0 ? Math.round((collected / scheduled) * 100) : 100;
     return {
       collected,
+      pendingRent: Math.max(0, scheduled - collected),
       colPct,
       occupiedCount: occupied.length,
       totalUnits: scopedUnits.length,
@@ -134,6 +137,11 @@ export default function HeroPreviewCard() {
       parkingRev,
     };
   }, [scopedUnits, scopedTickets, scopedStalls]);
+
+  const cashFlowSeries = useMemo(
+    () => buildCashFlowSeries(assetFilter, kpis.collected, kpis.parkingRev),
+    [assetFilter, kpis.collected, kpis.parkingRev]
+  );
 
   const logRentPaid = (unitId: string) => {
     const target = units.find((u) => u.unit === unitId);
@@ -405,7 +413,15 @@ export default function HeroPreviewCard() {
           {/* TAB 1: PORTFOLIO */}
           {tab === "portfolio" && (
             <>
-              <div className={`grid gap-2.5 ${visibleProperties.length === 1 ? "grid-cols-1" : "sm:grid-cols-3"}`}>
+              {/* Modern Live 6-Month Cash Flow Graph */}
+              <CashFlowChart
+                data={cashFlowSeries}
+                variant="compact"
+                pendingRentUpside={kpis.pendingRent}
+              />
+
+              {/* Compact Mixed-Asset Property Roll-Up */}
+              <div className={`grid gap-2 ${visibleProperties.length === 1 ? "grid-cols-1" : "sm:grid-cols-3"}`}>
                 {visibleProperties.map((prop) => {
                   const pUnits = units.filter((u) => u.propertyName === prop.name);
                   const occ = pUnits.filter((u) => u.status === "occupied").length;
@@ -422,23 +438,23 @@ export default function HeroPreviewCard() {
                   return (
                     <div
                       key={prop.id}
-                      className="rounded-2xl border border-white/10 bg-white/[0.025] p-3.5 flex flex-col justify-between gap-2"
+                      className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2.5 flex sm:flex-col items-center sm:items-stretch justify-between gap-2"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${badgeTone}`}>
+                      <div className="flex items-center sm:items-start justify-between gap-2 min-w-0">
+                        <div className="min-w-0 flex sm:block items-center gap-2">
+                          <span className={`inline-block text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border flex-shrink-0 ${badgeTone}`}>
                             {prop.assetType}
                           </span>
-                          <h3 className="mt-1.5 text-sm font-bold text-white truncate">{prop.shortName}</h3>
+                          <h3 className="sm:mt-1 text-xs sm:text-sm font-bold text-white truncate">{prop.shortName}</h3>
                         </div>
-                        <span className="text-xs font-mono font-bold text-white flex-shrink-0">
+                        <span className="hidden sm:inline text-xs font-mono font-bold text-white flex-shrink-0">
                           {occ}/{pUnits.length}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] sm:pt-2 sm:border-t sm:border-white/[0.06] flex-shrink-0">
                         <span className="text-slate-400 font-mono">{usd(pRev)}/mo</span>
                         <span className={pDue > 0 ? "text-amber-300 font-semibold" : "text-emerald-400 font-semibold"}>
-                          {pDue > 0 ? `${pDue} rent due` : "100% paid"}
+                          {pDue > 0 ? `${pDue} due` : "Paid ✓"}
                         </span>
                       </div>
                     </div>
@@ -446,16 +462,18 @@ export default function HeroPreviewCard() {
                 })}
               </div>
 
-              {/* Quick 1-click Rent Action Strip (max 2 unpaid items) */}
+              {/* Quick 1-click Rent Action Strip (1 row on mobile, up to 2 on desktop) */}
               {highlightDueUnits.length > 0 ? (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Try logging an off-platform rent payment (zero fees)
+                    Click to log rent &amp; watch Dec cash flow jump live
                   </p>
-                  {highlightDueUnits.map((u) => (
+                  {highlightDueUnits.map((u, idx) => (
                     <div
                       key={u.unit}
-                      className="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 flex items-center justify-between gap-2"
+                      className={`rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 items-center justify-between gap-2 ${
+                        idx > 0 ? "hidden sm:flex" : "flex"
+                      }`}
                     >
                       <div className="min-w-0 text-xs">
                         <span className="font-mono font-bold text-sky-300 mr-1.5">{u.unit}</span>
@@ -473,9 +491,9 @@ export default function HeroPreviewCard() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-emerald-200 font-semibold">
+                <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 flex items-center gap-2 text-xs text-emerald-200 font-semibold">
                   <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>All units in this view are 100% collected for the month!</span>
+                  <span>100% collected — Dec cash flow updated to full portfolio potential!</span>
                 </div>
               )}
             </>
