@@ -50,8 +50,8 @@ export default function HomePage() {
             Rent, tenants, maintenance tickets, cleaner turnovers, visual parking lot grids and reporting — built for small and mid-size property owners.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="#sandbox" className="oiq-btn text-base shadow-xl">
-              <Play size={16} /> Try 35-Unit Live Sandbox
+            <a href="#test-drive" className="oiq-btn text-base shadow-xl">
+              <Play size={16} /> Test Drive 35-Unit Demo
             </a>
             <Link href="/signup" className="oiq-btn-ghost text-base backdrop-blur-md">
               Start {TRIAL_DAYS}-day free trial <ArrowRight size={17} />
@@ -62,7 +62,7 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Interactive No-Signup 35-Unit Building Sandbox */}
+        {/* Interactive No-Signup 35-Unit Building Test Drive */}
         <div className="relative z-10">
           <InteractiveSandbox embedded />
         </div>
@@ -160,9 +160,9 @@ export default function HomePage() {
               },
               {
                 href: "/compare/propopsiq-vs-doorloop",
-                tag: "Pricing & Sandbox",
+                tag: "Pricing & Test Drive",
                 title: "PropOpsIQ vs. DoorLoop",
-                body: "See why 10–100 unit landlords pick flat pricing and an instant no-signup sandbox over DoorLoop's $199+/mo per-door minimums.",
+                body: "See why 10–100 unit landlords pick flat pricing and an instant no-signup test drive over DoorLoop's $199+/mo per-door minimums.",
               },
               {
                 href: "/compare/apartment-parking-turnover-management",

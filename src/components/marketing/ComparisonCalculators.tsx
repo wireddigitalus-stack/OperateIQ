@@ -145,7 +145,7 @@ export function CompetitorCostCalculator({
             />
             <div className="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
               <span>5</span>
-              <span>35 (Sandbox)</span>
+              <span>35 (Demo)</span>
               <span>75</span>
               <span>150</span>
             </div>
@@ -238,8 +238,8 @@ export function CompetitorCostCalculator({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/sandbox" className="oiq-btn-ghost !py-2 !px-3.5 text-xs">
-                <Play size={13} /> Try 35-Unit Sandbox
+              <Link href="/test-drive" className="oiq-btn-ghost !py-2 !px-3.5 text-xs">
+                <Play size={13} /> 35-Unit Test Drive
               </Link>
               <Link href="/signup" className="oiq-btn !py-2 !px-3.5 text-xs">
                 Start {TRIAL_DAYS}-day free trial <ArrowRight size={13} />
@@ -365,10 +365,10 @@ export function ParkingTurnoverRoiCalculator() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-white/10 flex flex-wrap gap-2">
-              <Link href="/sandbox?tab=parking" className="oiq-btn !py-2 !px-3.5 text-xs">
+              <Link href="/test-drive?tab=parking" className="oiq-btn !py-2 !px-3.5 text-xs">
                 <Car size={13} /> Open Live Parking Lot Grid
               </Link>
-              <Link href="/sandbox?tab=cleaning" className="oiq-btn-ghost !py-2 !px-3.5 text-xs">
+              <Link href="/test-drive?tab=cleaning" className="oiq-btn-ghost !py-2 !px-3.5 text-xs">
                 <ClipboardCheck size={13} /> Open Cleaner Turnover Board
               </Link>
             </div>

@@ -207,8 +207,8 @@ export function CompareBottomCta({
           Click around our pre-populated 35-unit apartment building (maintenance tickets, cleaner schedules, and 38-stall visual parking lot grid) right now, or launch your own {TRIAL_DAYS}-day free trial.
         </p>
         <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-          <Link href={`/sandbox?tab=${sandboxTab}`} className="oiq-btn text-sm sm:text-base">
-            <Play size={16} /> Launch 35-Unit Interactive Sandbox
+          <Link href={`/test-drive?tab=${sandboxTab}`} className="oiq-btn text-sm sm:text-base">
+            <Play size={16} /> Launch 35-Unit Test Drive
           </Link>
           <Link href="/signup" className="oiq-btn-ghost text-sm sm:text-base">
             Start {TRIAL_DAYS}-day free trial <ArrowRight size={16} />

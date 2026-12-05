@@ -16,7 +16,7 @@ const PAGE_URL = `${BRAND.url}/compare/apartment-parking-turnover-management`;
 export const metadata: Metadata = {
   title: `Best Software for Apartment Parking & Turnover Management (2026 Guide) | ${BRAND.name}`,
   description:
-    "Compare the best software for apartment parking lot grids, license plate tracking, cleaner turnover schedules, and make-ready checklists. Calculate your annual parking & vacancy ROI and try a live 35-unit sandbox.",
+    "Compare the best software for apartment parking lot grids, license plate tracking, cleaner turnover schedules, and make-ready checklists. Calculate your annual parking & vacancy ROI and take a live 35-unit test drive.",
   keywords: [
     "best software for apartment parking management",
     "apartment turnover management software",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `Best Software for Apartment Parking & Turnover Management (2026)`,
     description:
-      "Why 15–100 unit buildings lose thousands each year to unbilled parking stalls and slow turnovers — plus a 5-way software comparison and live 38-stall sandbox.",
+      "Why 15–100 unit buildings lose thousands each year to unbilled parking stalls and slow turnovers — plus a 5-way software comparison and live 38-stall test drive.",
     url: PAGE_URL,
   },
 };
@@ -135,10 +135,10 @@ export default function ParkingTurnoverGuidePage() {
               Most landlord software stops at rent collection — leaving apartment parking stalls on messy spreadsheets and unit turnovers buried in group texts. Here is how top platforms compare in 2026, and how a visual parking lot grid + crew PIN turnover board protects your NOI.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/sandbox?tab=parking" className="oiq-btn text-sm sm:text-base">
+              <Link href="/test-drive?tab=parking" className="oiq-btn text-sm sm:text-base">
                 <Car size={16} /> Try Live 38-Stall Parking Grid
               </Link>
-              <Link href="/sandbox?tab=cleaning" className="oiq-btn-ghost text-sm sm:text-base">
+              <Link href="/test-drive?tab=cleaning" className="oiq-btn-ghost text-sm sm:text-base">
                 <ClipboardCheck size={16} /> Try Cleaner Turnover Board
               </Link>
             </div>
@@ -246,7 +246,7 @@ export default function ParkingTurnoverGuidePage() {
                 {
                   icon: Play,
                   title: "Test It Before You Buy",
-                  body: "Never sign an annual contract or pay a $500 onboarding fee without clicking through a real building first. Try our 35-unit sandbox anytime.",
+                  body: "Never sign an annual contract or pay a $500 onboarding fee without clicking through a real building first. Take our 35-unit test drive anytime.",
                 },
               ].map((b) => (
                 <div key={b.title} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
@@ -257,8 +257,8 @@ export default function ParkingTurnoverGuidePage() {
               ))}
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/sandbox?tab=parking" className="oiq-btn text-xs sm:text-sm">
-                <Car size={14} /> Explore 38-Stall Lot in Sandbox
+              <Link href="/test-drive?tab=parking" className="oiq-btn text-xs sm:text-sm">
+                <Car size={14} /> Explore 38-Stall Lot in Live Demo
               </Link>
               <Link href="/signup" className="oiq-btn-ghost text-xs sm:text-sm">
                 Start {TRIAL_DAYS}-day free trial <ArrowRight size={14} />

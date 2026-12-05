@@ -104,7 +104,7 @@ export default function InteractiveSandbox({
     setRentFilter("all");
     setShowNewTicketForm(false);
     setInteractions(0);
-    setToast("Sandbox reset to default 35-unit Maple Ridge Apartments state.");
+    setToast("Demo reset to default 35-unit Maple Ridge Apartments state.");
   };
 
   // Live computed metrics
@@ -206,7 +206,7 @@ export default function InteractiveSandbox({
       assignedTo: newTicketAssignee,
       reportedAgo: "Just now",
       estCost: newTicketPriority === "urgent" ? 185 : 95,
-      notes: "Created live in interactive sandbox.",
+      notes: "Created live in interactive demo.",
     };
     setTickets((prev) => [created, ...prev]);
     setNewTicketTitle("");
@@ -280,7 +280,7 @@ export default function InteractiveSandbox({
               plate: assignPlate.trim().toUpperCase() || `MR-${targetUnit.unit}`,
               permitNo: `MR-${targetUnit.unit}`,
               monthlyFee: fee,
-              note: "Assigned live in sandbox",
+              note: "Assigned live in demo",
             }
           : s
       )
@@ -442,7 +442,7 @@ export default function InteractiveSandbox({
   };
 
   return (
-    <div id="sandbox" className={`relative mx-auto ${embedded ? "max-w-6xl mt-12" : "max-w-7xl"} group`}>
+    <div id="test-drive" className={`relative mx-auto ${embedded ? "max-w-6xl mt-12" : "max-w-7xl"} group`}>
       {/* Ambient aura */}
       <div className="absolute -inset-4 sm:-inset-8 bg-gradient-to-r from-blue-600/25 via-indigo-600/20 to-cyan-400/25 rounded-[3.2rem] blur-[80px] opacity-75 pointer-events-none" />
 
@@ -465,7 +465,7 @@ export default function InteractiveSandbox({
                   {SANDBOX_BUILDING.name}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300">
-                  Interactive Sandbox · 35 Units
+                  Live Test Drive · 35 Units
                 </span>
               </div>
               <p className="hidden sm:block text-[11px] text-slate-400 mt-0.5">
@@ -480,14 +480,14 @@ export default function InteractiveSandbox({
                 type="button"
                 onClick={resetSandbox}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
-                title="Reset all sandbox edits"
+                title="Reset all demo edits"
               >
                 <RotateCcw size={12} /> Reset
               </button>
             )}
             {embedded && (
               <Link
-                href={`/sandbox?tab=${activeTab}`}
+                href={`/test-drive?tab=${activeTab}`}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-sky-300 hover:text-white transition-colors"
               >
                 <ExternalLink size={12} />
@@ -1613,7 +1613,7 @@ export default function InteractiveSandbox({
           <div className="flex items-center gap-2 text-xs text-slate-300">
             <Sparkles size={14} className="text-cyan-400 flex-shrink-0" />
             <span>
-              <b className="text-white">Zero-signup live sandbox</b> — try clicking units, dispatching tickets, completing cleaner turns, or assigning parking stalls.
+              <b className="text-white">Zero-signup live test drive</b> — try clicking units, dispatching tickets, completing cleaner turns, or assigning parking stalls.
             </span>
           </div>
           <Link

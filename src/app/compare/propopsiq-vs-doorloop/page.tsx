@@ -17,7 +17,7 @@ const PAGE_URL = `${BRAND.url}/compare/propopsiq-vs-doorloop`;
 export const metadata: Metadata = {
   title: `PropOpsIQ vs. DoorLoop (2026 Pricing & Features Comparison) | ${BRAND.name}`,
   description:
-    "Compare PropOpsIQ ($29–$149/mo flat) vs. DoorLoop ($199–$399+/mo minimums). Explore why small-to-midsize landlords choose flat per-property pricing, an instant 35-unit no-signup sandbox, visual parking grids, and PIN crew portals.",
+    "Compare PropOpsIQ ($29–$149/mo flat) vs. DoorLoop ($199–$399+/mo minimums). Explore why small-to-midsize landlords choose flat per-property pricing, an instant 35-unit no-signup test drive, visual parking grids, and PIN crew portals.",
   keywords: [
     "PropOpsIQ vs DoorLoop",
     "DoorLoop alternative",
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: PAGE_URL },
   openGraph: {
-    title: `PropOpsIQ vs. DoorLoop — 2026 Pricing & Sandbox Comparison`,
+    title: `PropOpsIQ vs. DoorLoop — 2026 Pricing & Live Demo Comparison`,
     description:
-      "Compare PropOpsIQ's $29–$149/mo flat pricing and instant 35-unit interactive sandbox against DoorLoop One/Connect minimums.",
+      "Compare PropOpsIQ's $29–$149/mo flat pricing and instant 35-unit interactive test drive against DoorLoop One/Connect minimums.",
     url: PAGE_URL,
   },
 };
@@ -55,7 +55,7 @@ const ROWS: CompareRow[] = [
     feature: "Try Before Talking to Sales",
     sublabel: "Click through a live dashboard without giving an email",
     values: [
-      { kind: "yes", note: "Instant 35-unit interactive sandbox + 14-day self-serve trial" },
+      { kind: "yes", note: "Instant 35-unit interactive test drive + 14-day self-serve trial" },
       { kind: "no", note: "Demo booking / sales call required for most plans" },
     ],
   },
@@ -124,7 +124,7 @@ const FAQS = [
   },
   {
     q: "Can I try PropOpsIQ without booking a sales demo like DoorLoop?",
-    a: "Yes. You can test-drive our pre-populated 35-unit Maple Ridge Apartments sandbox right now with zero email or signup — and when you're ready, start a 14-day self-serve free trial with no credit card.",
+    a: "Yes. You can test-drive our pre-populated 35-unit Maple Ridge Apartments demo right now with zero email or signup — and when you're ready, start a 14-day self-serve free trial with no credit card.",
   },
   {
     q: "Does PropOpsIQ handle both residential apartments and mixed-use/rural rentals?",
@@ -162,8 +162,8 @@ export default function PropOpsVsDoorLoopPage() {
               <b className="text-white">PropOpsIQ</b> starts at $29/mo, lets you explore a live 35-unit building with zero signup, and includes visual parking lot grids and cleaner turnover boards out of the box.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/sandbox" className="oiq-btn text-sm sm:text-base">
-                <Play size={15} /> Click Around 35-Unit Sandbox
+              <Link href="/test-drive" className="oiq-btn text-sm sm:text-base">
+                <Play size={15} /> Test Drive 35-Unit Demo
               </Link>
               <Link href="/signup" className="oiq-btn-ghost text-sm sm:text-base">
                 Start {TRIAL_DAYS}-day free trial <ArrowRight size={15} />
@@ -243,7 +243,7 @@ export default function PropOpsVsDoorLoopPage() {
               leftTitle="Choose PropOpsIQ if you..."
               leftPoints={[
                 "Want transparent $29–$149/mo flat per-property pricing with zero per-door minimums.",
-                "Prefer testing a live 35-unit sandbox yourself in 2 minutes rather than sitting through a sales call.",
+                "Prefer taking a live 35-unit demo for a test drive yourself in 2 minutes rather than sitting through a sales call.",
                 "Manage apartments with paid parking stalls, frequent turnovers, and hands-on maintenance & cleaning crews.",
                 "Collect rent via Check, Cash, Zelle, Venmo, or bank transfer and want crisp Schedule E CPA exports.",
               ]}

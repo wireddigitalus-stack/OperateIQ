@@ -11,7 +11,7 @@ import { isSuperAdmin } from "@/lib/platform";
 const links = [
   { label: "Features", href: "/features" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Sandbox", href: "/sandbox" },
+  { label: "Test Drive", href: "/test-drive" },
   { label: "Compare", href: "/compare" },
   { label: "Help", href: "/help" },
   { label: "Blog", href: "/blog" },

@@ -8,7 +8,7 @@ const cols = [
     links: [
       ["Features", "/features"],
       ["Pricing", "/pricing"],
-      ["35-Unit Sandbox", "/sandbox"],
+      ["35-Unit Test Drive", "/test-drive"],
       ["Website Demo", "/demo-site"],
       ["Start free trial", "/signup"],
     ],

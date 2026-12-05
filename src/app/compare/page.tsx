@@ -27,10 +27,10 @@ const GUIDES = [
     href: "/compare/propopsiq-vs-doorloop",
     badge: "Head-to-Head · Small & Mid-Size Portfolios",
     title: "PropOpsIQ vs. DoorLoop",
-    subtitle: "Why 10–100 unit landlords pick flat pricing & an instant no-signup sandbox over $199+/mo minimums",
+    subtitle: "Why 10–100 unit landlords pick flat pricing & an instant no-signup test drive over $199+/mo minimums",
     highlights: [
       "Compare PropOpsIQ flat tiers against DoorLoop One / Connect per-door floors",
-      "No-signup 35-unit interactive sandbox vs. gated sales calls",
+      "No-signup 35-unit interactive test drive vs. gated sales calls",
       "Built-in cleaning schedules, HVAC filters & off-platform rent roll tracking",
     ],
   },
@@ -62,8 +62,8 @@ export default function CompareHubPage() {
             Honest pricing breakdowns, interactive calculators, and operational comparisons built for independent landlords and small-to-midsize apartment operators.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="/sandbox" className="oiq-btn text-sm sm:text-base">
-              <Play size={15} /> Explore 35-Unit Sandbox (No Signup)
+            <Link href="/test-drive" className="oiq-btn text-sm sm:text-base">
+              <Play size={15} /> Test Drive 35-Unit Demo (No Signup)
             </Link>
             <Link href="/pricing" className="oiq-btn-ghost text-sm sm:text-base">
               See {BRAND.name} Pricing
@@ -108,8 +108,8 @@ export default function CompareHubPage() {
               Jump straight into a live 35-unit apartment dashboard or start your {TRIAL_DAYS}-day free trial.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Link href="/sandbox" className="oiq-btn text-sm">
-                <Play size={14} /> Open 35-Unit Sandbox
+              <Link href="/test-drive" className="oiq-btn text-sm">
+                <Play size={14} /> Open 35-Unit Test Drive
               </Link>
               <Link href="/signup" className="oiq-btn-ghost text-sm">
                 Start Free Trial <ArrowRight size={14} />

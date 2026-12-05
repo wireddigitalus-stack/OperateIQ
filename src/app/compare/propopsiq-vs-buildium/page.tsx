@@ -116,10 +116,10 @@ const ROWS: CompareRow[] = [
     ],
   },
   {
-    feature: "No-Signup Interactive Sandbox",
+    feature: "No-Signup Interactive Test Drive",
     sublabel: "Test a full 35-unit building before entering an email",
     values: [
-      { kind: "yes", note: "Instant 35-unit sandbox right in browser" },
+      { kind: "yes", note: "Instant 35-unit live demo right in browser" },
       { kind: "no", note: "Requires email signup for 14-day trial" },
     ],
   },
@@ -170,8 +170,8 @@ export default function PropOpsVsBuildiumPage() {
               <b className="text-white">PropOpsIQ</b> gives 5–150 unit owners flat per-property pricing ($29–$149/mo), visual parking lot grids, and zero-login mobile apps for maintenance &amp; cleaning crews.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/sandbox" className="oiq-btn text-sm sm:text-base">
-                <Play size={15} /> Try 35-Unit Sandbox (No Signup)
+              <Link href="/test-drive" className="oiq-btn text-sm sm:text-base">
+                <Play size={15} /> Test Drive 35-Unit Demo (No Signup)
               </Link>
               <Link href="/signup" className="oiq-btn-ghost text-sm sm:text-base">
                 Start {TRIAL_DAYS}-day free trial <ArrowRight size={15} />
