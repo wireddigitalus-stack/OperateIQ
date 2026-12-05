@@ -1487,10 +1487,11 @@ export default function MaintenanceStaffPage() {
         } else if (ticketView === "all") {
           setTickets(nonCancelled);
         } else {
-          // My Tickets — case-insensitive match
+          // My Tickets — case-insensitive match (never match unassigned blank strings)
           const myName = workerName.trim().toLowerCase();
           setTickets(nonCancelled.filter(t => {
-            const assigned = t.assignedTo.trim().toLowerCase();
+            const assigned = (t.assignedTo || "").trim().toLowerCase();
+            if (!assigned || !myName) return false;
             return assigned === myName || assigned.includes(myName) || myName.includes(assigned);
           }));
         }

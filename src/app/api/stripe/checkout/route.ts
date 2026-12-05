@@ -19,7 +19,7 @@ function configuredPriceId(tier: Tier, billingCycle: "monthly" | "annual"): stri
 }
 
 export async function POST(req: NextRequest) {
-  const g = await requireOrgAdmin(req, { allowExpired: true });
+  const g = await requireOrgAdmin(req, { allowExpired: true, blockTechSupport: true });
   if (!g.ok) return g.res;
 
   const rawKey = (process.env.STRIPE_SECRET_KEY || "").trim();

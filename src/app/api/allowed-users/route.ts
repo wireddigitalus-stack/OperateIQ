@@ -82,7 +82,11 @@ export async function GET(req: NextRequest) {
   const role = req.nextUrl.searchParams.get("role");
   const email = req.nextUrl.searchParams.get("email");
   const wantPins = req.nextUrl.searchParams.get("include_pins") === "true";
-  const isAdmin = kind === "user" && ["owner", "admin", "manager", "platform"].includes(callerRole);
+  const isTechSupportImp = g.ctx.impersonating && g.ctx.platformRole === "tech_support";
+  const canViewPins =
+    kind === "user" &&
+    !isTechSupportImp &&
+    (["owner", "admin"].includes(callerRole) || g.ctx.isSuperAdmin);
 
   let q = supabaseAdmin.from("allowed_users").select("*").eq("org_id", orgId).order("created_at", { ascending: true });
   if (role === "admin") {
@@ -95,7 +99,7 @@ export async function GET(req: NextRequest) {
   if (error) return NextResponse.json({ users: [], allowed: false });
 
   const rows = data || [];
-  const users = wantPins && isAdmin ? rows : rows.map(stripPin);
+  const users = wantPins && canViewPins ? rows : rows.map(stripPin);
 
   if (email) {
     const allowed = users.some((u: { email: string; active: boolean }) => u.email?.toLowerCase() === email.toLowerCase() && u.active !== false);
@@ -105,12 +109,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const g = await requireOrgAdmin(req);
+  const g = await requireOrgAdmin(req, { blockTechSupport: true });
   if (!g.ok) return g.res;
   const { orgId } = g.ctx;
 
   const { email, name, role, pin } = await req.json();
   if (!role || !ALLOWED_ROLES.includes(role)) return NextResponse.json({ error: "valid role is required" }, { status: 400 });
+  if (role === "admin" && g.ctx.role === "manager") {
+    return NextResponse.json({ error: "Managers cannot assign the admin role." }, { status: 403 });
+  }
   if ((role === "admin" || role === "manager") && !email) return NextResponse.json({ error: "email required for admin" }, { status: 400 });
 
   const userLimit = getPlan(g.ctx.org.tier).limits.users;
@@ -167,7 +174,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const g = await requireOrgAdmin(req);
+  const g = await requireOrgAdmin(req, { blockTechSupport: true });
   if (!g.ok) return g.res;
   const { orgId } = g.ctx;
 
@@ -185,6 +192,10 @@ export async function PATCH(req: NextRequest) {
   // Ownership first — never evaluate anything about a row outside the caller's org.
   const { data: before } = await supabaseAdmin.from("allowed_users").select("email,role,pin,active").eq("id", id).eq("org_id", orgId).maybeSingle();
   if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  if (g.ctx.role === "manager" && (before.role === "admin" || updates.role === "admin")) {
+    return NextResponse.json({ error: "Managers cannot modify or assign admin accounts." }, { status: 403 });
+  }
 
   if (before.role === "owner" && g.ctx.role !== "owner" && !g.ctx.isSuperAdmin) {
     return NextResponse.json({ error: "Only the workspace owner can modify the owner account." }, { status: 403 });
@@ -233,14 +244,16 @@ export async function PATCH(req: NextRequest) {
   const { error } = await supabaseAdmin.from("allowed_users").update(updates).eq("id", id).eq("org_id", orgId);
   if (error) return NextResponse.json({ error: "update failed" }, { status: 500 });
 
-  if (updates.active === false && before.email && ["admin", "manager"].includes(before.role)) {
+  const roleDemoted = updates.role !== undefined && updates.role !== before.role;
+  const emailChanged = updates.email !== undefined && updates.email !== before.email;
+  if ((updates.active === false || roleDemoted || emailChanged) && before.email && ["admin", "manager"].includes(before.role)) {
     await revokeMembership(orgId, before.email);
   }
   return NextResponse.json({ success: true });
 }
 
 export async function DELETE(req: NextRequest) {
-  const g = await requireOrgAdmin(req);
+  const g = await requireOrgAdmin(req, { blockTechSupport: true });
   if (!g.ok) return g.res;
   const { orgId, user } = g.ctx;
 
@@ -251,6 +264,9 @@ export async function DELETE(req: NextRequest) {
   if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (row.role === "owner") {
     return NextResponse.json({ error: "The workspace owner account cannot be removed." }, { status: 403 });
+  }
+  if (g.ctx.role === "manager" && row.role === "admin") {
+    return NextResponse.json({ error: "Managers cannot remove admin accounts." }, { status: 403 });
   }
   if (row.email && user && row.email.toLowerCase() === user.email) {
     return NextResponse.json({ error: "You can't remove yourself." }, { status: 400 });

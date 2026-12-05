@@ -72,6 +72,7 @@ export interface RequestContext {
   org: OrgSummary;
   role: OrgRole | "platform";
   isSuperAdmin: boolean;
+  platformRole?: PlatformRole | null;
   impersonating: boolean;
   memberships: { org_id: string; role: OrgRole }[];
 }
@@ -239,6 +240,7 @@ export async function getRequestContext(
             org,
             role: "platform",
             isSuperAdmin: true,
+            platformRole: "super_admin",
             impersonating: true,
             memberships: [{ org_id: org.id, role: "owner" }],
           };
@@ -254,6 +256,7 @@ export async function getRequestContext(
           org: fallbackOrg,
           role: "platform",
           isSuperAdmin: true,
+          platformRole: "super_admin",
           impersonating: false,
           memberships: [{ org_id: fallbackOrg.id, role: "owner" }],
         };
@@ -275,9 +278,10 @@ export async function getRequestContext(
               orgId: org.id,
               org,
               role: "platform",
-              isSuperAdmin: true,
+              isSuperAdmin: false,
+              platformRole: "tech_support",
               impersonating: true,
-              memberships: [{ org_id: org.id, role: "owner" }],
+              memberships: [{ org_id: org.id, role: "manager" }],
             };
           }
         }
@@ -335,12 +339,16 @@ export async function requireOrg(
     roles?: (OrgRole | "platform")[];
     requireFeature?: Feature;
     allowExpired?: boolean;
+    blockTechSupport?: boolean;
   } = {}
 ): Promise<Guarded<RequestContext>> {
   const ctx = await getRequestContext(req, { allowStaff: opts.allowStaff });
   if (!ctx) {
     const user = await getAuthUser(req);
     return { ok: false, res: user ? forbidden("No organization is linked to this account.") : unauthorized() };
+  }
+  if (opts.blockTechSupport && ctx.impersonating && ctx.platformRole === "tech_support") {
+    return { ok: false, res: forbidden("Limited Tech Support cannot perform billing, team, or destructive account actions.") };
   }
   if (opts.roles && !opts.roles.includes(ctx.role)) return { ok: false, res: forbidden() };
 
@@ -378,7 +386,7 @@ export async function requireOrg(
 /** Require an org owner/admin/manager (or super-admin in support mode). */
 export function requireOrgAdmin(
   req: NextRequest,
-  opts: { requireFeature?: Feature; allowExpired?: boolean } = {}
+  opts: { requireFeature?: Feature; allowExpired?: boolean; blockTechSupport?: boolean } = {}
 ) {
   return requireOrg(req, { roles: [...ADMIN_ROLES, "platform"], ...opts });
 }

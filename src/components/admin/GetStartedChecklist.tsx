@@ -146,15 +146,20 @@ export default function GetStartedChecklist({
   const isPastDue = activeOrg.subscription_status === "past_due";
   const isCanceled = activeOrg.subscription_status === "canceled";
 
-  const totalTrialDays = 14;
-  const fallbackEndMs = activeOrg.created_at
-    ? new Date(activeOrg.created_at).getTime() + totalTrialDays * 86_400_000
-    : Date.now() + totalTrialDays * 86_400_000;
+  const createdMs = activeOrg.created_at ? new Date(activeOrg.created_at).getTime() : NaN;
+  const fallbackEndMs = !Number.isNaN(createdMs)
+    ? createdMs + 14 * 86_400_000
+    : Date.now() + 14 * 86_400_000;
   const trialEndsMs = activeOrg.trial_ends_at
     ? new Date(activeOrg.trial_ends_at).getTime()
     : fallbackEndMs;
   const msRemaining = Math.max(0, trialEndsMs - Date.now());
-  const daysLeft = Math.min(totalTrialDays, Math.max(0, Math.ceil(msRemaining / 86_400_000)));
+  const daysLeft = Math.max(0, Math.ceil(msRemaining / 86_400_000));
+  const computedSpanDays =
+    !Number.isNaN(createdMs) && trialEndsMs > createdMs
+      ? Math.round((trialEndsMs - createdMs) / 86_400_000)
+      : 14;
+  const totalTrialDays = Math.max(14, daysLeft, computedSpanDays);
   const trialEndDateLabel = new Date(trialEndsMs).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -184,7 +189,7 @@ export default function GetStartedChecklist({
             {isPastDue
               ? `Your ${planDef.name} subscription payment is past due. Update your card to keep workspace edits enabled.`
               : isTrialExpired
-              ? `Your 14-day ${planDef.name} trial ended on ${trialEndDateLabel}. Activate a plan to save new changes.`
+              ? `Your ${totalTrialDays}-day ${planDef.name} trial ended on ${trialEndDateLabel}. Activate a plan to save new changes.`
               : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left in your ${planDef.name} free trial (ends ${trialEndDateLabel}).`}
           </span>
         </div>

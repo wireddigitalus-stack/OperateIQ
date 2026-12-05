@@ -114,8 +114,9 @@ export async function GET(req: NextRequest) {
       supabaseAdmin
         .from("contact_submissions")
         .select("*")
+        .like("city", "support_%")
         .order("submitted_at", { ascending: false })
-        .limit(150),
+        .limit(200),
     ]);
 
     if (error) {
@@ -368,6 +369,10 @@ export async function PATCH(req: NextRequest) {
       .select("message, city")
       .eq("id", id)
       .maybeSingle();
+
+    if (!existing || !String(existing.city || "").startsWith("support_")) {
+      return NextResponse.json({ error: "Support ticket not found." }, { status: 404 });
+    }
 
     const prevMsg = String(existing?.message || "");
     const updatedMsg = /\[Status:\s*(Open|Resolved)\]/i.test(prevMsg)

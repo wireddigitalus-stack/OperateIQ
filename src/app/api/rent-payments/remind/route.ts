@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
         { headers: HEADERS, cache: "no-store" }
       ),
       fetch(
-        `${SUPABASE_URL}/rest/v1/site_content?org_id=eq.${orgId}&section=in.(rent_ledger,portal_tokens)&limit=200`,
+        `${SUPABASE_URL}/rest/v1/site_content?org_id=eq.${orgId}&section=in.(rent_ledger,portal_tokens,resident_portal)&limit=250`,
         { headers: HEADERS, cache: "no-store" }
       ),
     ]);
@@ -135,6 +135,7 @@ export async function POST(req: NextRequest) {
 
     const versionMap = new Map<string, number>();
     let inst: Record<string, string> = {};
+    let portalIncludesBilling = false;
     for (const row of contentRows) {
       if (row.section === "portal_tokens" && row.key.startsWith("v:")) {
         versionMap.set(row.key.slice(2), Number(row.value) || 1);
@@ -143,6 +144,13 @@ export async function POST(req: NextRequest) {
           inst = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
         } catch {
           inst = {};
+        }
+      } else if (row.section === "resident_portal" && row.key === "settings" && row.value) {
+        try {
+          const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+          portalIncludesBilling = Boolean(parsed?.includeBilling);
+        } catch {
+          portalIncludesBilling = false;
         }
       }
     }
@@ -208,23 +216,26 @@ export async function POST(req: NextRequest) {
             version: versionMap.get(tenantId) || 1,
           })
         : null;
-      const portalLink = token ? `${platformUrl()}/portal/${token}` : null;
+      const portalLink =
+        token && portalIncludesBilling
+          ? `${platformUrl()}/portal/${token}?tab=${kind === "receipt" ? "receipts" : "rent"}`
+          : null;
 
       let subject = `Rent Reminder — ${monthLabel} (${unitLabel || orgName})`;
       let heading = `${monthLabel} Rent Statement`;
       let accent = "#0284c7";
       let intro = `Friendly reminder from <strong>${escapeHtml(orgName)}</strong> that your ${escapeHtml(monthLabel)} balance of <strong>${escapeHtml(fmtMoney(balanceAmt))}</strong> is due for <strong>${escapeHtml(unitLabel || "your unit")}</strong>.`;
 
-      if (kind === "late_notice" || lateFeeAmt > 0) {
-        subject = `Past-Due Rent Notice — ${monthLabel} (${unitLabel || orgName})`;
-        heading = `Past-Due Rent Notice`;
-        accent = "#dc2626";
-        intro = `Our records show an unpaid balance of <strong>${escapeHtml(fmtMoney(balanceAmt))}</strong>${lateFeeAmt > 0 ? ` (including a ${escapeHtml(fmtMoney(lateFeeAmt))} late fee)` : ""} for <strong>${escapeHtml(unitLabel || "your unit")}</strong>. Please submit payment promptly or notify us if already sent.`;
-      } else if (kind === "receipt") {
+      if (kind === "receipt") {
         subject = `Paid Rent Receipt — ${monthLabel} (${unitLabel || orgName})`;
         heading = `Official Rent Payment Receipt`;
         accent = "#059669";
         intro = `Thank you! <strong>${escapeHtml(orgName)}</strong> recorded <strong>${escapeHtml(fmtMoney(paidAmt))}</strong> for <strong>${escapeHtml(unitLabel || "your unit")}</strong> (${escapeHtml(monthLabel)}). Remaining balance: <strong>${escapeHtml(fmtMoney(balanceAmt))}</strong>.`;
+      } else if (kind === "late_notice" || lateFeeAmt > 0) {
+        subject = `Past-Due Rent Notice — ${monthLabel} (${unitLabel || orgName})`;
+        heading = `Past-Due Rent Notice`;
+        accent = "#dc2626";
+        intro = `Our records show an unpaid balance of <strong>${escapeHtml(fmtMoney(balanceAmt))}</strong>${lateFeeAmt > 0 ? ` (including a ${escapeHtml(fmtMoney(lateFeeAmt))} late fee)` : ""} for <strong>${escapeHtml(unitLabel || "your unit")}</strong>. Please submit payment promptly or notify us if already sent.`;
       }
 
       const ok = await sendEmail({

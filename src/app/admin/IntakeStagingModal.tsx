@@ -1343,7 +1343,7 @@ export default function IntakeStagingModal({
           autoCreateBuildings: true,
           syncUnits: true,
           isSample: isSampleRoll,
-          source: "AI Multi-Tenant Intake",
+          source: isSampleRoll ? "Sample Multi-Tenant Intake" : "AI Multi-Tenant Intake",
         }),
       });
 

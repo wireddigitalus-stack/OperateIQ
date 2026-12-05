@@ -465,7 +465,7 @@ function UserSection({ title, role, icon, color, users, onRefresh, ownerEmail, o
         ? "https://www.PropOpsIQ.com"
         : rawOrigin;
     if (u.role === "admin" || u.role === "manager" || u.role === "owner") {
-      const loginUrl = `${domain}/admin/login?email=${encodeURIComponent(u.email || "")}`;
+      const loginUrl = `${domain}/admin/login?email=${encodeURIComponent(u.email || "")}&mode=email`;
       return `Hi ${u.name.split(" ")[0] || "there"}, you've been invited to join our team on PropOpsIQ:
 
 ${loginUrl}

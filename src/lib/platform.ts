@@ -107,21 +107,23 @@ export function getTrialCountdown(org?: {
   const isTrialing = status === "trialing";
   if (!isTrialing && !org.trial_ends_at) return null;
 
-  const totalDays = 14;
+  const defaultDays = 14;
   let endMs: number | null = null;
+  let createdMs: number | null = null;
 
+  if (org.created_at) {
+    const c = Date.parse(org.created_at);
+    if (!Number.isNaN(c)) createdMs = c;
+  }
   if (org.trial_ends_at) {
     const parsed = Date.parse(org.trial_ends_at);
     if (!Number.isNaN(parsed)) endMs = parsed;
   }
-  if (endMs === null && org.created_at) {
-    const createdMs = Date.parse(org.created_at);
-    if (!Number.isNaN(createdMs)) {
-      endMs = createdMs + totalDays * 86_400_000;
-    }
+  if (endMs === null && createdMs !== null) {
+    endMs = createdMs + defaultDays * 86_400_000;
   }
   if (endMs === null) {
-    endMs = Date.now() + totalDays * 86_400_000;
+    endMs = Date.now() + defaultDays * 86_400_000;
   }
 
   const nowMs = Date.now();
@@ -129,6 +131,14 @@ export function getTrialCountdown(org?: {
   const rawDaysRemaining = Math.ceil(diffMs / 86_400_000);
   const daysRemaining = Math.max(0, rawDaysRemaining);
   const isExpired = diffMs <= 0;
+
+  const spanDays =
+    createdMs !== null && endMs > createdMs
+      ? Math.round((endMs - createdMs) / 86_400_000)
+      : daysRemaining > 14
+        ? 60
+        : defaultDays;
+  const totalDays = Math.max(defaultDays, daysRemaining, spanDays);
 
   const remainingPct = Math.max(0, Math.min(100, Math.round((daysRemaining / totalDays) * 100)));
   const elapsedPct = Math.max(0, Math.min(100, 100 - remainingPct));

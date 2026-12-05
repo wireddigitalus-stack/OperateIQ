@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyTenantPortalToken } from "@/lib/tenant-portal-token";
+import { verifyActiveTenantPortalToken } from "@/lib/tenant-portal-token";
+import { isSubscriptionActive } from "@/lib/plans";
 import { checkRateLimit, clientIp as getClientIp } from "@/lib/rateLimit";
 import { writeActivityLog } from "@/lib/activity-log";
 import { sendEmail, escapeHtml, platformUrl } from "@/lib/email";
@@ -32,7 +33,8 @@ function rowTotalDue(r: Record<string, unknown>): number {
 }
 
 async function resolveValidPortalTenant(token: string) {
-  const claims = verifyTenantPortalToken(token);
+  // Fail-closed single-key revocation & HMAC signature check
+  const claims = await verifyActiveTenantPortalToken(token);
   if (!claims) return null;
 
   const [tenantRes, orgRes, contentRes] = await Promise.all([
@@ -41,11 +43,11 @@ async function resolveValidPortalTenant(token: string) {
       { headers: HEADERS, cache: "no-store" }
     ),
     fetch(
-      `${SUPABASE_URL}/rest/v1/organizations?id=eq.${encodeURIComponent(claims.orgId)}&select=id,name,slug,brand_name,brand_logo_url,brand_primary_color,contact_email,contact_phone&limit=1`,
+      `${SUPABASE_URL}/rest/v1/organizations?id=eq.${encodeURIComponent(claims.orgId)}&select=id,name,slug,brand_name,brand_logo_url,brand_primary_color,contact_email,contact_phone,subscription_status,trial_ends_at&limit=1`,
       { headers: HEADERS, cache: "no-store" }
     ),
     fetch(
-      `${SUPABASE_URL}/rest/v1/site_content?org_id=eq.${encodeURIComponent(claims.orgId)}&section=in.(rent_ledger,portal_tokens,resident_portal)&limit=100`,
+      `${SUPABASE_URL}/rest/v1/site_content?org_id=eq.${encodeURIComponent(claims.orgId)}&section=in.(rent_ledger,resident_portal)&limit=20`,
       { headers: HEADERS, cache: "no-store" }
     ),
   ]);
@@ -57,14 +59,18 @@ async function resolveValidPortalTenant(token: string) {
   const org = orgs[0];
   if (!tenant || !org) return null;
 
-  const contentRows = contentRes.ok ? ((await contentRes.json()) as Array<{ section: string; key: string; value: string }>) : [];
-  const tokenVersionRow = contentRows.find(
-    (r) => r.section === "portal_tokens" && r.key === `v:${claims.tenantId}`
-  );
-  const requiredVersion = tokenVersionRow ? Number(tokenVersionRow.value) || 1 : 1;
-  if (claims.v < requiredVersion) {
-    return null; // Revoked / rotated portal link
+  // Reject moved-out / inactive tenants and expired/canceled workspaces
+  if (String(tenant.status || "active").toLowerCase() !== "active") return null;
+  if (
+    !isSubscriptionActive({
+      subscription_status: String(org.subscription_status || ""),
+      trial_ends_at: (org.trial_ends_at as string | null) ?? null,
+    })
+  ) {
+    return null;
   }
+
+  const contentRows = contentRes.ok ? ((await contentRes.json()) as Array<{ section: string; key: string; value: string }>) : [];
 
   let paymentInstructions: Record<string, string> = {};
   const instRow = contentRows.find(
@@ -144,14 +150,24 @@ export async function GET(
         : [];
     const allMaint = maintRes.ok ? ((await maintRes.json()) as Array<Record<string, unknown>>) : [];
 
-    // Filter maintenance tickets strictly belonging to this resident's unit or name
+    // Filter maintenance tickets strictly belonging to this resident's lease window & unit/name
+    const leaseStartMs = tenant.lease_start ? new Date(String(tenant.lease_start)).getTime() : NaN;
     const residentTickets = allMaint
       .filter((t) => {
+        // Prevent leaking prior tenants' tickets on the same unit
+        if (!Number.isNaN(leaseStartMs) && t.created_at) {
+          const createdMs = new Date(String(t.created_at)).getTime();
+          if (!Number.isNaN(createdMs) && createdMs < leaseStartMs - 7 * 24 * 60 * 60 * 1000) {
+            return false;
+          }
+        }
         const tTenant = String(t.tenant || "").trim().toLowerCase();
         const tBuilding = String(t.building || "").trim().toLowerCase();
         const tUnit = String(t.unit || "").trim().toLowerCase();
         if (tenantName && tTenant === tenantName.toLowerCase()) return true;
         if (building && unit && tBuilding === building.toLowerCase() && tUnit === unit.toLowerCase()) {
+          // If the ticket was explicitly stamped with a different resident's name, do not show it
+          if (tTenant && tenantName && tTenant !== tenantName.toLowerCase()) return false;
           return true;
         }
         return false;
@@ -310,8 +326,7 @@ export async function POST(
     const building = String(tenant.building || "");
     const unit = String(tenant.unit || "");
     const unitLabel = `${building}${unit ? ` · Unit ${unit}` : ""}`.trim() || "Unit";
-    const landlordEmail =
-      String(org.contact_email || process.env.CONTACT_NOTIFY_TO || "").trim();
+    const landlordEmail = String(org.contact_email || "").trim();
 
     if (action === "maintenance_request") {
       const title = String(body.title || "").trim().slice(0, 140);

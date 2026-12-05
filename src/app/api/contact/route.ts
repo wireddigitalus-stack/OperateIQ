@@ -209,12 +209,12 @@ export async function POST(req: NextRequest) {
 
     // ── 3.5 Turnstile Verification ───────────────────────────────────────────
     const turnstileToken = body.turnstileToken;
-    const secretKey = process.env.TURNSTILE_SECRET_KEY || "1x00000000000000000000000000000000";
+    const secretKey = (process.env.TURNSTILE_SECRET_KEY || "").trim();
 
-    // Required on the marketing contact form. Tenant-site forms (which resolved
-    // to a real org) don't embed Turnstile yet and rely on honeypot + timing + rate limit.
+    // Enforce Turnstile on marketing contact submissions only when TURNSTILE_SECRET_KEY is configured.
+    // Tenant-site forms (which resolved to a real org) rely on honeypot + timing + rate limit.
     const isTourRequest = Boolean(targetOrg);
-    if (turnstileToken || (process.env.TURNSTILE_SECRET_KEY && !isTourRequest)) {
+    if (secretKey && (turnstileToken || !isTourRequest)) {
       if (!turnstileToken && !isTourRequest) {
         return NextResponse.json(
           { error: "Security check token is missing. Please reload the page and try again." },
@@ -242,7 +242,7 @@ export async function POST(req: NextRequest) {
           }
         } catch (err) {
           console.error("Turnstile verification error:", err);
-          if (process.env.TURNSTILE_SECRET_KEY && !isTourRequest) {
+          if (!isTourRequest) {
             return NextResponse.json(
               { error: "Security service temporarily unavailable. Please try again later." },
               { status: 503 }

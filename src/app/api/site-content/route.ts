@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireOrg } from "@/lib/server-auth";
+import { requireOrg, requireOrgAdmin } from "@/lib/server-auth";
 import { getPublicOrgSlug, PUBLIC_SITE_SECTIONS, resolveOrgIdBySlug } from "@/lib/public-org";
 import {
   apiErrorResponse,
@@ -11,6 +11,22 @@ import {
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+/** Internal operational/platform sections that must never be read or mutated via generic /api/site-content. */
+const BLOCKED_SECTIONS = new Set([
+  "platform_team",
+  "platform_coupons",
+  "portal_tokens",
+  "expenses_ledger",
+  "property_units_v1",
+  "parking_grid_v1",
+  "cleaning_checklists_v1",
+]);
+
+function isBlockedSection(section: unknown): boolean {
+  const s = String(section || "").trim().toLowerCase();
+  return !s || BLOCKED_SECTIONS.has(s) || s.startsWith("platform_");
+}
 
 const headers = {
   "Content-Type": "application/json",
@@ -55,7 +71,7 @@ export async function GET(req: NextRequest) {
       ? allRows.filter((r: { section?: string }) =>
           PUBLIC_SITE_SECTIONS.has(String(r?.section || "").toLowerCase())
         )
-      : allRows;
+      : allRows.filter((r: { section?: string }) => !isBlockedSection(r?.section));
     const total = isPublic
       ? rows.length
       : parseContentRangeTotal(res.headers.get("content-range"), rows.length);
@@ -70,7 +86,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const g = await requireOrg(req);
+  const g = await requireOrgAdmin(req);
   if (!g.ok) return g.res;
   const { orgId } = g.ctx;
 
@@ -80,6 +96,9 @@ export async function PUT(req: NextRequest) {
 
   if (!section || !key) {
     return NextResponse.json({ error: "section and key are required" }, { status: 400 });
+  }
+  if (isBlockedSection(section)) {
+    return NextResponse.json({ error: "This configuration section is protected." }, { status: 403 });
   }
 
   try {
@@ -112,7 +131,7 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const g = await requireOrg(req);
+  const g = await requireOrgAdmin(req);
   if (!g.ok) return g.res;
   const { orgId } = g.ctx;
 
@@ -122,6 +141,9 @@ export async function DELETE(req: NextRequest) {
 
   if (!section || !key) {
     return NextResponse.json({ error: "section and key are required" }, { status: 400 });
+  }
+  if (isBlockedSection(section)) {
+    return NextResponse.json({ error: "This configuration section is protected." }, { status: 403 });
   }
 
   try {

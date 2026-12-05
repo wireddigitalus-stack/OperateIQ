@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { BRAND } from "@/lib/brand";
 
 export async function POST(req: NextRequest) {
-  const g = await requireOrgAdmin(req, { allowExpired: true });
+  const g = await requireOrgAdmin(req, { allowExpired: true, blockTechSupport: true });
   if (!g.ok) return g.res;
 
   const rawKey = (process.env.STRIPE_SECRET_KEY || "").trim();

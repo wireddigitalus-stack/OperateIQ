@@ -314,6 +314,7 @@ export async function POST(req: NextRequest) {
         planName: planLabel,
         customerCode,
         verifyLink,
+        trialDays,
       }),
     });
 
@@ -344,8 +345,8 @@ export async function POST(req: NextRequest) {
       orgId,
       slug: orgSlug,
       company: cleanCompany,
-      plan: cleanPlan,
-      trialDays: 14,
+      plan: effectivePlan,
+      trialDays,
       signedIn: !!authedUser,
       accountCreated: !!createdNewAuthUserId,
       verificationSent,
@@ -355,7 +356,7 @@ export async function POST(req: NextRequest) {
         id: orgId,
         slug: orgSlug,
         name: cleanCompany,
-        tier: cleanPlan,
+        tier: effectivePlan,
         customerCode,
         customer_code: customerCode,
       },

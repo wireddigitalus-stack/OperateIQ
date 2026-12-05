@@ -107,7 +107,8 @@ function SignupForm() {
     setOauthLoading(true);
     setErrorMsg("");
     try {
-      const nextUrl = `/signup?plan=${selectedPlan}${billing === "annual" ? "&billing=annual" : ""}`;
+      const codeSuffix = betaCode.trim() ? `&code=${encodeURIComponent(betaCode.trim())}` : "";
+      const nextUrl = `/signup?plan=${selectedPlan}${billing === "annual" ? "&billing=annual" : ""}${codeSuffix}`;
       const { error } = await supabaseBrowser.auth.signInWithOAuth({
         provider: "google",
         options: {

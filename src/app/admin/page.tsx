@@ -3675,7 +3675,7 @@ export default function AdminPage() {
 
               {/* ─ MAINTENANCE TAB ─────────────────────────────────────────── */}
               {activeTab === "maintenance" && (
-                <MaintenanceTab currentUserName={currentUser?.name} currentUserEmail={currentUser?.email} />
+                <MaintenanceTab currentUserName={currentUser?.name} currentUserEmail={currentUser?.email} orgSlug={activeOrg?.slug} />
               )}
 
               {/* ─ CLEANING TAB ──────────────────────────────────────────── */}
@@ -3687,7 +3687,7 @@ export default function AdminPage() {
                       "Coordinate recurring building cleaning schedules, unit turnovers, and mobile crew checklists.",
                       "Growth"
                     )
-                  : <CleaningTab currentUserName={currentUser?.name} currentUserEmail={currentUser?.email} />
+                  : <CleaningTab currentUserName={currentUser?.name} currentUserEmail={currentUser?.email} orgSlug={activeOrg?.slug} />
               )}
 
               {/* ─ RENT LEDGER TAB (TOP-LEVEL) ──────────────────────────────── */}

@@ -80,7 +80,14 @@ export async function GET(req: NextRequest) {
   );
 
   for (const [table, rows] of results) {
-    bundle[table] = rows;
+    if (table === "site_content") {
+      bundle[table] = (rows as Array<{ section?: string }>).filter((r) => {
+        const s = String(r?.section || "").toLowerCase();
+        return !s.startsWith("platform_") && s !== "portal_tokens";
+      });
+    } else {
+      bundle[table] = rows;
+    }
   }
 
   // Team members without exposing raw PINs

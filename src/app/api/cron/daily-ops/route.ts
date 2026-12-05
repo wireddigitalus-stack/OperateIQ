@@ -5,6 +5,8 @@ import { sendEmail, emailConfigured, escapeHtml, platformUrl } from "@/lib/email
 import { isSubscriptionActive } from "@/lib/plans";
 import { apiErrorResponse } from "@/lib/pagination";
 
+export const maxDuration = 60;
+
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)!;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const HEADERS = {
@@ -31,8 +33,57 @@ async function runDailyOpsForOrg(orgId: string, orgName: string, contactEmail: s
   const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const dayOfMonth = now.getDate();
 
+  let rowsGenerated = 0;
   let lateFeesApplied = 0;
   let expiringLeasesAlerted = 0;
+
+  // 0. Ensure active tenants have a current-month rent_payments row (idempotent ignore-duplicates)
+  const activeTenantsRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/tenants?org_id=eq.${orgId}&status=eq.active&select=id,name,building,unit,monthly_rent,nn_fee,nnn_fee,utilities_fee,cleaning_fee,cam_fee&limit=500`,
+    { headers: HEADERS, cache: "no-store" }
+  );
+  if (activeTenantsRes.ok) {
+    const activeTenants = (await activeTenantsRes.json()) as Array<Record<string, unknown>>;
+    if (activeTenants.length > 0) {
+      const roundCents = (n: unknown) => Math.round((Number(n) || 0) * 100) / 100;
+      const nowIso = now.toISOString();
+      const seedRows = activeTenants.map((t) => ({
+        org_id: orgId,
+        id: `rp_${String(t.id)}_${ym}`,
+        tenant_id: String(t.id),
+        tenant_name: String(t.name || ""),
+        building: String(t.building || ""),
+        unit: String(t.unit || ""),
+        month: ym,
+        rent_due: roundCents(t.monthly_rent),
+        amount_paid: 0,
+        paid: false,
+        payment_type: "",
+        payment_date: null,
+        late_fee: 0,
+        nn_fee: roundCents(t.nn_fee),
+        nnn_fee: roundCents(t.nnn_fee),
+        utility_fee: roundCents(t.utilities_fee),
+        cleaning_fee: roundCents(t.cleaning_fee),
+        cam_fee: roundCents(t.cam_fee),
+        notes: "",
+        is_submitted: false,
+        submitted_at: null,
+        submitted_by: "",
+        created_at: nowIso,
+        updated_at: nowIso,
+      }));
+      const genRes = await fetch(`${SUPABASE_URL}/rest/v1/rent_payments?on_conflict=org_id,tenant_id,month`, {
+        method: "POST",
+        headers: { ...HEADERS, Prefer: "return=representation,resolution=ignore-duplicates" },
+        body: JSON.stringify(seedRows),
+      });
+      if (genRes.ok) {
+        const created = (await genRes.json().catch(() => [])) as unknown[];
+        rowsGenerated = Array.isArray(created) ? created.length : 0;
+      }
+    }
+  }
 
   // 1. Check org's late_fee_policy
   const policyRes = await fetch(
@@ -54,6 +105,14 @@ async function runDailyOpsForOrg(orgId: string, orgName: string, contactEmail: s
             for (const r of unpaidRows) {
               const baseRent = Number(r.rent_due) || 0;
               if (baseRent <= 0) continue;
+              const totalObligation =
+                baseRent +
+                (Number(r.nn_fee) || 0) +
+                (Number(r.nnn_fee) || 0) +
+                (Number(r.utility_fee) || 0) +
+                (Number(r.cleaning_fee) || 0) +
+                (Number(r.cam_fee) || 0);
+              if ((Number(r.amount_paid) || 0) >= totalObligation - 0.009) continue;
               let fee =
                 policy.feeType === "percent"
                   ? Math.round(baseRent * ((Number(policy.feeAmount) || 5) / 100) * 100) / 100
@@ -116,7 +175,7 @@ async function runDailyOpsForOrg(orgId: string, orgName: string, contactEmail: s
     }
   }
 
-  return { orgId, lateFeesApplied, expiringLeasesAlerted };
+  return { orgId, rowsGenerated, lateFeesApplied, expiringLeasesAlerted };
 }
 
 export async function GET(req: NextRequest) {
@@ -140,13 +199,18 @@ export async function GET(req: NextRequest) {
       ) {
         continue;
       }
-      results.push(
-        await runDailyOpsForOrg(
-          String(o.id),
-          String(o.name || "Portfolio"),
-          (o.contact_email as string) || null
-        )
-      );
+      try {
+        results.push(
+          await runDailyOpsForOrg(
+            String(o.id),
+            String(o.name || "Portfolio"),
+            (o.contact_email as string) || null
+          )
+        );
+      } catch (orgErr) {
+        console.error("[daily-ops] org failed:", o.id, orgErr);
+        results.push({ orgId: String(o.id), error: "failed" });
+      }
     }
     return NextResponse.json({ ok: true, processedOrgs: results.length, results });
   } catch (err) {

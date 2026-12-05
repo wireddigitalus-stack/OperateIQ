@@ -119,7 +119,7 @@ const BLANK_TICKET = (): Partial<Ticket> => ({
 
 // ─── Summary Banner ───────────────────────────────────────────────────────────
 
-function SummaryBanner({ tickets, onSelectTicket }: { tickets: Ticket[]; onSelectTicket?: (ticket: Ticket) => void }) {
+function SummaryBanner({ tickets, onSelectTicket, orgSlug }: { tickets: Ticket[]; onSelectTicket?: (ticket: Ticket) => void; orgSlug?: string }) {
   const [expandedNotice, setExpandedNotice] = useState<"cat1" | "cat2" | "overdue" | null>(null);
 
   const open = tickets.filter(t => t.status !== "complete" && t.status !== "cancelled" && !t.completedDate);
@@ -180,7 +180,7 @@ function SummaryBanner({ tickets, onSelectTicket }: { tickets: Ticket[]; onSelec
           </div>
         </div>
         <a
-          href="/staff/maintenance"
+          href={orgSlug ? `/staff/maintenance?org=${encodeURIComponent(orgSlug)}` : "/staff/maintenance"}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all hover:opacity-75 flex-shrink-0"
@@ -990,7 +990,7 @@ function TicketCard({ ticket, onEdit, onDelete, onUpdate, currentUserName }:
 
 // ─── Main MaintenanceTab ──────────────────────────────────────────────────────
 
-export default function MaintenanceTab({ currentUserName, currentUserEmail }: { currentUserName?: string; currentUserEmail?: string }) {
+export default function MaintenanceTab({ currentUserName, currentUserEmail, orgSlug }: { currentUserName?: string; currentUserEmail?: string; orgSlug?: string }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [orgProperties, setOrgProperties] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1332,7 +1332,7 @@ export default function MaintenanceTab({ currentUserName, currentUserEmail }: { 
       {showForm && !editingTicket && <TicketForm initial={BLANK_TICKET()} onSave={handleSaveNew} onSaveDraft={handleSaveDraftNew} onCancel={() => setShowForm(false)} currentUserName={currentUserName} buildings={uniqueBuildings} />}
       {editingTicket && <TicketForm initial={editingTicket} onSave={handleSaveEdit} onSaveDraft={handleSaveDraftEdit} onCancel={() => setEditingTicket(null)} currentUserName={currentUserName} buildings={uniqueBuildings} />}
 
-      <SummaryBanner tickets={tickets} onSelectTicket={handleSelectTicket} />
+      <SummaryBanner tickets={tickets} onSelectTicket={handleSelectTicket} orgSlug={orgSlug} />
 
       {/* ═══ Filter Changes — collapsible panel ═══ */}
       <div className="mb-6 mt-4">

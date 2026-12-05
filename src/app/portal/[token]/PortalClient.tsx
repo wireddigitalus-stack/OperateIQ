@@ -130,6 +130,7 @@ export default function PortalClient({ token }: { token: string }) {
   const [payRef, setPayRef] = useState("");
   const [sendingNotice, setSendingNotice] = useState(false);
   const [noticeSent, setNoticeSent] = useState(false);
+  const [noticeError, setNoticeError] = useState("");
 
   // Maintenance form state
   const [maintTitle, setMaintTitle] = useState("");
@@ -151,15 +152,22 @@ export default function PortalClient({ token }: { token: string }) {
         return;
       }
       setData(json as PortalData);
-      if (!payAmount && json?.billing?.totalBalanceDue > 0) {
-        setPayAmount(String(json.billing.totalBalanceDue));
+      if (json?.billing?.totalBalanceDue > 0) {
+        setPayAmount((prev) => (prev ? prev : String(json.billing.totalBalanceDue)));
+      }
+      if (typeof window !== "undefined") {
+        const qp = new URLSearchParams(window.location.search).get("tab");
+        if (qp === "rent" && json?.includeBilling) setTab("rent");
+        else if (qp === "receipts" && json?.includeBilling) setTab("receipts");
+        else if (qp === "lease") setTab("lease");
+        else if (qp === "maintenance") setTab("maintenance");
       }
     } catch {
       setError("Network error loading resident portal. Please check your connection.");
     } finally {
       setLoading(false);
     }
-  }, [token, payAmount]);
+  }, [token]);
 
   useEffect(() => {
     loadPortal();
@@ -254,6 +262,7 @@ export default function PortalClient({ token }: { token: string }) {
     const num = Number(payAmount);
     if (!num || num <= 0) return;
     setSendingNotice(true);
+    setNoticeError("");
     try {
       const res = await fetch(`/api/portal/${encodeURIComponent(token)}`, {
         method: "POST",
@@ -268,7 +277,12 @@ export default function PortalClient({ token }: { token: string }) {
       if (res.ok) {
         setNoticeSent(true);
         setShowPayNotice(false);
+      } else {
+        const j = await res.json().catch(() => ({}));
+        setNoticeError(j.error || "Could not submit payment notice. Please try again.");
       }
+    } catch {
+      setNoticeError("Network error submitting payment notice. Please try again.");
     } finally {
       setSendingNotice(false);
     }
@@ -518,6 +532,11 @@ export default function PortalClient({ token }: { token: string }) {
                           className="px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
                         />
                       </div>
+                      {noticeError && (
+                        <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/30 rounded-xl px-3 py-2">
+                          {noticeError}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2">
                         <button
                           type="submit"

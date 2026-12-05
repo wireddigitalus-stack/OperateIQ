@@ -668,12 +668,12 @@ export const TIPS: Record<TabKey, Tip[]> = {
       icon: CreditCard,
       accent: "emerald",
       audience: "admin",
-      title: "Subscription, 14-Day Trial & Stripe Billing",
-      body: "View your current plan tier (Starter $99/mo, Growth $249/mo, or Pro $499/mo) and trial countdown at the top of Settings. Click any plan to upgrade via Stripe Checkout in one click, or click 'Manage Billing & Invoices' to update payment methods and download receipts.",
+      title: "Subscription, Free Trial & Stripe Billing",
+      body: "View your current plan tier (Starter $29/mo, Growth $79/mo, or Pro $149/mo) and trial countdown at the top of Settings. Click any plan to upgrade via Stripe Checkout in one click, or click 'Manage Billing & Invoices' to update payment methods and download receipts.",
       highlights: [
-        "Starter ($99/mo): Up to 5 properties & 3 team members — Property Portfolio, Tenants, Rent Ledger, Maintenance & Staff Mobile PIN Portal",
-        "Growth ($249/mo): Up to 25 properties & 10 team members — Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters, Subcontractors, Team Tasks & Reports",
-        "Pro ($499/mo): Unlimited properties & team members — Turnkey Public Website Builder, Custom Domain, Marketing Studio, AI Blog & Social Studio, Cold Outreach CRM & Executive QBRs",
+        "Starter ($29/mo): Up to 5 properties & 3 team members — Property Portfolio, Tenants, Rent Ledger, Maintenance & Staff Mobile PIN Portal",
+        "Growth ($79/mo): Up to 25 properties & 10 team members — Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters, Subcontractors, Team Tasks & Schedule E Reports",
+        "Pro ($149/mo): Unlimited properties & team members — Turnkey Public Website Builder, Custom Domain, Marketing Studio, AI Blog & Social Studio, Cold Outreach CRM & Executive QBRs",
       ],
     },
     {
@@ -958,9 +958,9 @@ export const TECH_SUPPORT_GUIDES: TechSupportGuide[] = [
     solutionSummary: "Every tier includes a 14-day free trial. You can switch tiers or download invoices anytime in Settings → Subscription & Billing.",
     steps: [
       "Open the Settings tab in your Admin Dashboard and check the Subscription & Billing card at the top.",
-      "Starter ($99/mo) covers up to 5 properties & 3 team members, including Tenants, Rent Ledger, Maintenance, and Staff Mobile PIN Portal.",
-      "Growth ($249/mo) covers up to 25 properties & 10 team members, including Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters, and Reports.",
-      "Pro ($499/mo) unlocks Unlimited properties & team members, plus Turnkey Public Website Builder, Custom Domain hosting, Marketing Studio, AI Blog & Social Studio, Cold Outreach CRM, and Executive QBRs.",
+      "Starter ($29/mo) covers up to 5 properties & 3 team members, including Tenants, Rent Ledger, Maintenance, and Staff Mobile PIN Portal.",
+      "Growth ($79/mo) covers up to 25 properties & 10 team members, including Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters, and Schedule E Reports.",
+      "Pro ($149/mo) unlocks Unlimited properties & team members, plus Turnkey Public Website Builder, Custom Domain hosting, Marketing Studio, AI Blog & Social Studio, Cold Outreach CRM, and Executive QBRs.",
       "After completing Stripe Checkout, your dashboard unlocks new features automatically within seconds — or click 'Manage Billing & Invoices' to download PDF receipts.",
     ],
     proTip: "Save 2 months free (17% off) anytime by switching from monthly to annual billing inside the Stripe customer portal.",
@@ -1092,7 +1092,7 @@ export const BASIC_FAQS: FaqItem[] = [
     category: "Billing & Security",
     question: "What happens during the 14-day free trial and how do I change plans?",
     answer:
-      "You get 14 days of full access to test PropOpsIQ with your own properties or sample data. You can upgrade, downgrade, or manage billing anytime under Settings → Subscription & Billing. Choose Starter ($99/mo, up to 5 properties & 3 team members), Growth ($249/mo, up to 25 properties & 10 team members + Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters & Reports), or Pro ($499/mo, unlimited properties & team members + Turnkey Public Website Builder, Custom Domain, Marketing Studio, AI Blog & Social Studio, and Cold Outreach CRM).",
+      "You get 14 days of full access (or 60 days with an invited beta code) to test PropOpsIQ with your own properties or sample data. You can upgrade, downgrade, or manage billing anytime under Settings → Subscription & Billing. Choose Starter ($29/mo, up to 5 properties & 3 team members), Growth ($79/mo, up to 25 properties & 10 team members + Rent Ledger, Maintenance, Cleaning, Crew Portals, Inspections, HVAC Filters & Reports), or Pro ($149/mo, unlimited properties & team members + Turnkey Public Website Builder, Custom Domain, Marketing Studio, AI Blog & Social Studio, and Cold Outreach CRM).",
     relatedTab: "settings",
   },
 ];

@@ -89,7 +89,7 @@ export default function SecurityDepositLedgerTab({
   };
 
   const filtered = tenants
-    .filter(t => t.status === "active")
+    .filter(t => t.status === "active" || (t.securityDeposit || 0) > 0 || t.secDepReceived)
     .filter(t => {
       const q = search.toLowerCase();
       return (

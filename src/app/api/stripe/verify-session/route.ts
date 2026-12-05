@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import type { Tier } from "@/lib/plans";
 
 export async function POST(req: NextRequest) {
-  const g = await requireOrgAdmin(req, { allowExpired: true });
+  const g = await requireOrgAdmin(req, { allowExpired: true, blockTechSupport: true });
   if (!g.ok) return g.res;
 
   const rawKey = (process.env.STRIPE_SECRET_KEY || "").trim();
@@ -39,9 +39,8 @@ export async function POST(req: NextRequest) {
     }
 
     const isComplete =
-      session.payment_status === "paid" ||
-      session.payment_status === "no_payment_required" ||
-      session.status === "complete";
+      session.status === "complete" &&
+      (session.payment_status === "paid" || session.payment_status === "no_payment_required");
     if (!isComplete) {
       return NextResponse.json({ error: "Checkout session is not yet complete." }, { status: 400 });
     }
@@ -52,10 +51,38 @@ export async function POST(req: NextRequest) {
     const subscriptionId =
       typeof session.subscription === "string" ? session.subscription : session.subscription?.id || null;
 
+    // Prevent checkout-session replay: verify the LIVE Stripe subscription status before activating.
+    let liveStatus = "active";
+    let trialEndsAt: string | null = null;
+    if (subscriptionId) {
+      const subRes = await fetch(
+        `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+        {
+          headers: { Authorization: `Bearer ${secretKey}` },
+          cache: "no-store",
+        }
+      );
+      if (!subRes.ok) {
+        return NextResponse.json({ error: "Could not verify active subscription with Stripe." }, { status: 400 });
+      }
+      const liveSub = await subRes.json();
+      const s = String(liveSub?.status || "").toLowerCase();
+      if (s !== "active" && s !== "trialing") {
+        return NextResponse.json(
+          { error: `This checkout session's subscription is no longer active (${s || "unknown"}).` },
+          { status: 400 }
+        );
+      }
+      liveStatus = s;
+      if (s === "trialing" && typeof liveSub.trial_end === "number") {
+        trialEndsAt = new Date(liveSub.trial_end * 1000).toISOString();
+      }
+    }
+
     const updates: Record<string, unknown> = {
       tier,
-      subscription_status: "active",
-      trial_ends_at: null,
+      subscription_status: liveStatus,
+      trial_ends_at: trialEndsAt,
     };
     if (customerId) updates.stripe_customer_id = customerId;
     if (subscriptionId) updates.stripe_subscription_id = subscriptionId;
@@ -73,7 +100,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       tier,
-      subscription_status: "active",
+      subscription_status: liveStatus,
     });
   } catch (err) {
     console.error("[stripe/verify-session] error:", err);

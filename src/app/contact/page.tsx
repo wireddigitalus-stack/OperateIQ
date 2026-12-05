@@ -220,7 +220,7 @@ export default function ContactPage() {
               <div>
                 <label htmlFor="contact-message" className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Tell Us More</label>
                 <textarea spellCheck={true} id="contact-message" name="message" rows={4}
-                  placeholder="Square footage needed, timeline, budget, special requirements..."
+                  placeholder="Tell us about your properties, unit count, migration questions, or timeline..."
                   className={`${inputClass} resize-none`} />
               </div>
 
@@ -232,18 +232,20 @@ export default function ContactPage() {
                 </div>
               )}
 
-              {/* Cloudflare Turnstile CAPTCHA */}
-              <Turnstile
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "1x00000000000000000000AA"}
-                onVerify={(token) => setTurnstileToken(token)}
-                onExpire={() => setTurnstileToken("")}
-                onError={() => setTurnstileToken("")}
-              />
+              {/* Cloudflare Turnstile CAPTCHA (rendered when configured in env) */}
+              {Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) && (
+                <Turnstile
+                  siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+                  onVerify={(token) => setTurnstileToken(token)}
+                  onExpire={() => setTurnstileToken("")}
+                  onError={() => setTurnstileToken("")}
+                />
+              )}
 
               <button
                 type="submit"
                 id="contact-submit"
-                disabled={status === "submitting" || !turnstileToken}
+                disabled={status === "submitting" || (Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) && !turnstileToken)}
                 className="btn-primary w-full py-4 justify-center text-base disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {status === "submitting" ? (

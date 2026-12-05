@@ -643,11 +643,15 @@ export default function RentLedgerTab({ currentUserName, currentUserEmail }: {
           updated.paymentDate = getTodayISO();
         }
       }
-      // 1-Click Method Selection: picking Check, Zelle, Venmo, Cash, etc. on an unpaid row auto-marks Paid + fills amount & Today's date
+      // 1-Click Method Selection:
+      // - If no partial amount was entered yet (amountPaid === 0), auto-fill full obligation & mark Paid.
+      // - If a partial amount was already entered, keep it and evaluate isFullyPaid(updated) so arrears aren't wiped.
       if (field === "paymentType" && typeof value === "string" && value !== "" && !p.paid) {
-        updated.paid = true;
         if (p.amountPaid === 0) {
           updated.amountPaid = fullObligation;
+          updated.paid = true;
+        } else {
+          updated.paid = isFullyPaid(updated);
         }
         if (!p.paymentDate) {
           updated.paymentDate = getTodayISO();
@@ -1150,17 +1154,37 @@ export default function RentLedgerTab({ currentUserName, currentUserEmail }: {
                 ))}
               </select>
             </div>
-            {payments.length === 0 && !loading && (
-              <button
-                onClick={generateRows}
-                disabled={generating || tenants.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] text-white text-sm font-black hover:opacity-90 transition-opacity disabled:opacity-40 shadow-lg"
-                style={{ boxShadow: "0 0 24px rgba(16,185,129,0.2)" }}
-              >
-                {generating ? <Loader2 size={14} className="animate-spin" /> : <DollarSign size={14} />}
-                {generating ? "Generating…" : `Generate for ${tenants.length} Tenants`}
-              </button>
-            )}
+            {!loading && (() => {
+              const existingTenantIds = new Set(payments.map(p => p.tenantId));
+              const missingCount = tenants.filter(t => !existingTenantIds.has(t.id)).length;
+              if (payments.length === 0) {
+                return (
+                  <button
+                    onClick={generateRows}
+                    disabled={generating || tenants.length === 0}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] text-white text-sm font-black hover:opacity-90 transition-opacity disabled:opacity-40 shadow-lg"
+                    style={{ boxShadow: "0 0 24px rgba(16,185,129,0.2)" }}
+                  >
+                    {generating ? <Loader2 size={14} className="animate-spin" /> : <DollarSign size={14} />}
+                    {generating ? "Generating…" : `Generate for ${tenants.length} Tenants`}
+                  </button>
+                );
+              }
+              if (missingCount > 0) {
+                return (
+                  <button
+                    onClick={generateRows}
+                    disabled={generating}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] text-white text-xs font-black hover:opacity-90 transition-opacity disabled:opacity-40 shadow-md"
+                    title="Add ledger rows for active tenants not yet on this month's sheet without overwriting logged payments"
+                  >
+                    {generating ? <Loader2 size={13} className="animate-spin" /> : <DollarSign size={13} />}
+                    {generating ? "Syncing…" : `Sync ${missingCount} Missing Tenant${missingCount === 1 ? "" : "s"}`}
+                  </button>
+                );
+              }
+              return null;
+            })()}
             {payments.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <button

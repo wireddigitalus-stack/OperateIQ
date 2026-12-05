@@ -99,11 +99,13 @@ export function welcomeWorkspaceEmailHtml(opts: {
   planName: string;
   customerCode: string;
   verifyLink?: string;
+  trialDays?: number;
 }): string {
   const safeName = escapeHtml(opts.name || "there");
   const safeCompany = escapeHtml(opts.company || "your portfolio");
   const safePlan = escapeHtml(opts.planName || "Growth");
   const safeCode = escapeHtml(opts.customerCode || "");
+  const trialDays = opts.trialDays && opts.trialDays > 0 ? Math.round(opts.trialDays) : 14;
   const dashUrl = `${platformUrl()}/admin`;
 
   return `<!DOCTYPE html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#080C14;color:#fff;padding:40px 20px;margin:0;">
@@ -111,7 +113,7 @@ export function welcomeWorkspaceEmailHtml(opts: {
     <div style="font-size:20px;font-weight:900;color:#38BDF8;margin-bottom:20px;">${escapeHtml(BRAND.name)}</div>
     <h2 style="font-size:22px;font-weight:800;margin:0 0 12px;">Welcome to ${escapeHtml(BRAND.name)}, ${safeName}</h2>
     <p style="font-size:14px;color:#CBD5E1;line-height:1.6;margin:0 0 16px;">
-      Your 14-day free trial workspace for <strong>${safeCompany}</strong> (${safePlan} Plan) is ready.
+      Your ${trialDays}-day free trial workspace for <strong>${safeCompany}</strong> (${safePlan} Plan) is ready.
     </p>
     ${
       opts.verifyLink

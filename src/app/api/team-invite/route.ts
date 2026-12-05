@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     // Always link to the configured platform URL — never to the request's Origin
     // header, which a caller could point at a look-alike phishing host.
     const origin = formatPlatformOrigin(process.env.NEXT_PUBLIC_SITE_URL || BRAND.url);
-    const loginUrl = `${origin}/admin/login?email=${encodeURIComponent(cleanEmail)}`;
+    const loginUrl = `${origin}/admin/login?email=${encodeURIComponent(cleanEmail)}&mode=email`;
 
     if (!RESEND_API_KEY) {
       return NextResponse.json({
