@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Sparkles, TrendingUp } from "lucide-react";
 import type { CashFlowPoint } from "@/lib/sandbox-data";
 
@@ -61,10 +62,10 @@ function niceCeiling(maxVal: number): number {
 }
 
 /**
- * Generates a flowing, arched monotone cubic Bezier spline through data points
- * for an organic luxury ribbon silhouette without artificial overshoot.
+ * Generates a flowing monotone cubic Bezier spline through monthly points
+ * for an organic ribbon silhouette with zero artificial overshoot.
  */
-function buildFlowArcPath(pts: Array<{ x: number; y: number }>, tension = 0.42): string {
+function buildFlowArcPath(pts: Array<{ x: number; y: number }>, tension = 0.44): string {
   if (pts.length === 0) return "";
   if (pts.length === 1) return `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
 
@@ -119,22 +120,48 @@ export default function CashFlowChart({
   onQuickCollectClick,
 }: CashFlowChartProps) {
   const uid = useId().replace(/:/g, "");
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [scrubIdx, setScrubIdx] = useState<number | null>(null);
   const [seriesMode, setSeriesMode] = useState<"all" | "net">("all");
+  const [liveSurge, setLiveSurge] = useState<{ amount: number; key: number } | null>(null);
 
-  const activeIndex = hoveredIdx !== null && hoveredIdx < data.length ? hoveredIdx : data.length - 1;
-  const activePoint = data[activeIndex] ?? data[data.length - 1];
   const firstPoint = data[0];
+  const lastPoint = data[data.length - 1];
 
+  // Detect live rent/parking collection surges in Dec (ignoring asset-filter switches)
+  const prevStateRef = useRef<{ firstNet: number; lastNet: number }>({
+    firstNet: firstPoint?.net ?? 0,
+    lastNet: lastPoint?.net ?? 0,
+  });
+
+  useEffect(() => {
+    const curFirst = firstPoint?.net ?? 0;
+    const curLast = lastPoint?.net ?? 0;
+    const prev = prevStateRef.current;
+
+    if (curFirst === prev.firstNet && curLast > prev.lastNet) {
+      const diff = Math.round(curLast - prev.lastNet);
+      setLiveSurge({ amount: diff, key: Date.now() });
+      const timer = setTimeout(() => setLiveSurge(null), 2400);
+      prevStateRef.current = { firstNet: curFirst, lastNet: curLast };
+      return () => clearTimeout(timer);
+    }
+
+    prevStateRef.current = { firstNet: curFirst, lastNet: curLast };
+  }, [firstPoint?.net, lastPoint?.net]);
+
+  const activeIndex = scrubIdx !== null && scrubIdx < data.length ? scrubIdx : data.length - 1;
+  const activePoint = data[activeIndex] ?? lastPoint;
+  const isScrubbing = scrubIdx !== null && scrubIdx < data.length - 1;
   const isCompact = variant === "compact";
 
   // SVG logical canvas — generous aspect ratio for sweeping sculptural arcs
-  const svgW = isCompact ? 580 : 700;
-  const svgH = isCompact ? 164 : 220;
+  const svgW = isCompact ? 600 : 720;
+  const svgH = isCompact ? 174 : 232;
   const padLeft = isCompact ? 46 : 52;
   const padRight = 22;
-  const padTop = 22;
-  const padBottom = 28;
+  const padTop = 24;
+  const padBottom = 30;
   const plotW = svgW - padLeft - padRight;
   const plotH = svgH - padTop - padBottom;
 
@@ -164,9 +191,9 @@ export default function CashFlowChart({
     const netPts = data.map((d, i) => ({ x: xFor(i), y: yFor(d.net) }));
     const expensePts = data.map((d, i) => ({ x: xFor(i), y: yFor(d.expenses) }));
 
-    const inflowPath = buildFlowArcPath(inflowPts, 0.42);
-    const netPath = buildFlowArcPath(netPts, 0.44);
-    const expensePath = buildFlowArcPath(expensePts, 0.42);
+    const inflowPath = buildFlowArcPath(inflowPts, 0.44);
+    const netPath = buildFlowArcPath(netPts, 0.46);
+    const expensePath = buildFlowArcPath(expensePts, 0.44);
 
     const inflowArea = buildClosedArea(inflowPath, inflowPts, baseY);
     const netArea = buildClosedArea(netPath, netPts, baseY);
@@ -186,9 +213,27 @@ export default function CashFlowChart({
       inflowArea,
       netArea,
       expenseArea,
-      hitWidth: count > 1 ? usableW / (count - 1) : plotW,
     };
   }, [data, seriesMode, plotW, plotH, padLeft, padTop, isCompact]);
+
+  // Smooth continuous pointer scrub across entire SVG canvas
+  const handlePointerScrub = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg || data.length === 0) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = ((clientX - rect.left) / rect.width) * svgW;
+    let closest = 0;
+    let minDist = Infinity;
+    for (let i = 0; i < geometry.netPts.length; i++) {
+      const dist = Math.abs(geometry.netPts[i].x - relX);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = i;
+      }
+    }
+    setScrubIdx(closest);
+  };
 
   const growthPct = useMemo(() => {
     if (!firstPoint || firstPoint.net <= 0 || !activePoint) return 0;
@@ -220,8 +265,16 @@ export default function CashFlowChart({
   const activeNetPt = geometry.netPts[activeIndex];
   const activeInflowPt = geometry.inflowPts[activeIndex];
   const activeExpensePt = geometry.expensePts[activeIndex];
+  const splitX = activeNetPt ? activeNetPt.x : svgW;
 
-  // Unique SVG gradient & filter IDs
+  // Unique SVG resource IDs (safe for multiple instances on one page)
+  const netPathRefId = `cf-path-${uid}`;
+  const clipActiveLeft = `cf-clip-left-${uid}`;
+  const clipGhostRight = `cf-clip-right-${uid}`;
+  const clipNetArea = `cf-clip-net-area-${uid}`;
+  const patDotMatrix = `cf-dots-${uid}`;
+  const maskDotFade = `cf-dot-mask-${uid}`;
+  const gradDotMask = `cf-dot-mask-grad-${uid}`;
   const gradNetStroke = `cf-net-stroke-${uid}`;
   const gradNetFill = `cf-net-fill-${uid}`;
   const gradInflowStroke = `cf-inflow-stroke-${uid}`;
@@ -229,44 +282,45 @@ export default function CashFlowChart({
   const gradExpenseStroke = `cf-expense-stroke-${uid}`;
   const gradExpenseFill = `cf-expense-fill-${uid}`;
   const gradBeam = `cf-beam-${uid}`;
+  const gradCometHalo = `cf-comet-halo-${uid}`;
   const filterSoftBloom = `cf-bloom-${uid}`;
   const filterCrispGlow = `cf-crisp-${uid}`;
 
-  // Smart pill placement: sits cleanly to the left on later months, right on earlier months
-  const pillW = 64;
-  const pillH = 20;
+  // Smart HUD positioning beside active vertical light beam (never clips edges or collides with arcs)
+  const hudW = isCompact ? 76 : 150;
+  const hudH = isCompact ? 22 : 58;
   const placeLeft = activeIndex >= Math.ceil(data.length / 2);
-  const pillX = activeNetPt
+  const hudX = activeNetPt
     ? placeLeft
-      ? Math.max(padLeft + 4, activeNetPt.x - pillW - 12)
-      : Math.min(svgW - padRight - pillW - 4, activeNetPt.x + 12)
-    : padLeft;
-  const pillY = activeNetPt
-    ? Math.max(padTop - 8, Math.min(geometry.baseY - pillH - 6, activeNetPt.y - pillH / 2))
+      ? Math.max(padLeft + 6, activeNetPt.x - hudW - 14)
+      : Math.min(svgW - padRight - hudW - 6, activeNetPt.x + 14)
+    : padLeft + 6;
+  const hudY = activeNetPt
+    ? Math.max(padTop - 8, Math.min(geometry.baseY - hudH - 8, activeNetPt.y - hudH / 2))
     : padTop;
 
   return (
     <div
-      className={`relative rounded-2xl border border-white/[0.12] bg-[radial-gradient(120%_90%_at_85%_0%,rgba(16,185,129,0.09),transparent_55%),radial-gradient(100%_90%_at_10%_100%,rgba(99,102,241,0.11),transparent_55%),linear-gradient(180deg,rgba(12,18,36,0.97)_0%,rgba(7,11,22,0.98)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.09)] overflow-hidden ${
+      className={`relative rounded-2xl border border-white/[0.11] bg-[radial-gradient(125%_95%_at_86%_-5%,rgba(16,185,129,0.12),transparent_52%),radial-gradient(100%_95%_at_6%_108%,rgba(139,92,246,0.14),transparent_55%),linear-gradient(180deg,rgba(11,16,32,0.98)_0%,rgba(6,9,19,0.99)_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_18px_50px_rgba(0,0,0,0.45)] overflow-hidden ${
         isCompact ? "p-3.5 sm:p-4" : "p-4 sm:p-5"
       }`}
     >
-      {/* Ultra-fine specular hairline across top edge */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-300/50 to-transparent" />
+      {/* Top specular light filament */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-300/60 to-transparent" />
 
-      {/* Header Row */}
+      {/* Header Verdict Row (Stripe / Mercury / Linear hierarchy) */}
       <div className="relative flex flex-wrap items-start justify-between gap-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-300/90">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-300/90">
               <TrendingUp size={11} className="text-emerald-400" />
-              Cash Flow
+              Cash Flow Telemetry
             </span>
-            <span className="text-[10px] text-slate-600">/</span>
+            <span className="text-[10px] text-slate-600">·</span>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
               {activePoint.isLive && (
                 <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
                 </span>
               )}
@@ -276,23 +330,41 @@ export default function CashFlowChart({
 
           <div className="mt-1 flex flex-wrap items-baseline gap-2">
             <span
-              className={`font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-emerald-200 tabular-nums ${
-                isCompact ? "text-xl sm:text-2xl" : "text-2xl sm:text-[28px]"
+              className={`font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-sky-50 to-emerald-200 tabular-nums ${
+                isCompact ? "text-xl sm:text-2xl" : "text-2xl sm:text-[30px]"
               }`}
             >
               +{usd(activePoint.net)}
             </span>
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-400/12 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold tabular-nums shadow-[0_0_12px_rgba(52,211,153,0.16)]">
+
+            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-400/12 border border-emerald-400/30 text-emerald-300 text-[10px] font-bold tabular-nums shadow-[0_0_14px_rgba(52,211,153,0.18)]">
               <ArrowUpRight size={10} />
               {growthPct >= 0 ? `+${growthPct.toFixed(1)}%` : `${growthPct.toFixed(1)}%`}
             </span>
+
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-white/[0.045] border border-white/[0.09] text-slate-300 text-[10px] font-semibold tabular-nums">
               {marginPct}% net margin
             </span>
+
+            {/* Animated Live Cash Surge Toast when user clicks "Log Paid" or assigns a stall */}
+            <AnimatePresence>
+              {liveSurge && (
+                <motion.span
+                  key={liveSurge.key}
+                  initial={{ opacity: 0, y: 8, scale: 0.88 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.92 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 22 }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/60 text-emerald-200 text-[10px] font-mono font-bold shadow-[0_0_16px_rgba(52,211,153,0.4)]"
+                >
+                  +{usd(liveSurge.amount)} live!
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* Right Side: Precision Flow Metrics + Optional Mode Switch */}
+        {/* Right Side: Precision Monospace Inflow/OpEx Readout + Mode Switch */}
         <div className="flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-2.5 sm:gap-3.5 text-[11px]">
             <div className="flex items-center gap-1.5">
@@ -301,7 +373,7 @@ export default function CashFlowChart({
               <span className="font-mono font-bold text-sky-200 tabular-nums">{usd(activePoint.inflow)}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-[2.5px] rounded-full bg-gradient-to-r from-rose-400 to-pink-400 shadow-[0_0_8px_rgba(251,113,133,0.75)]" />
+              <span className="w-2.5 h-[2.5px] rounded-full bg-gradient-to-r from-fuchsia-400 to-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.75)]" />
               <span className="text-slate-400 hidden sm:inline">OpEx</span>
               <span className="font-mono font-bold text-rose-300 tabular-nums">-{usd(activePoint.expenses)}</span>
             </div>
@@ -330,7 +402,7 @@ export default function CashFlowChart({
                   onClick={() => setSeriesMode("all")}
                   className={`px-2.5 py-0.5 rounded-full font-semibold transition-all cursor-pointer ${
                     seriesMode === "all"
-                      ? "bg-gradient-to-r from-indigo-500/35 to-cyan-500/30 text-white shadow-[0_0_10px_rgba(56,189,248,0.2)]"
+                      ? "bg-gradient-to-r from-indigo-500/35 to-cyan-500/30 text-white shadow-[0_0_12px_rgba(56,189,248,0.22)]"
                       : "text-slate-400 hover:text-white"
                   }`}
                 >
@@ -341,7 +413,7 @@ export default function CashFlowChart({
                   onClick={() => setSeriesMode("net")}
                   className={`px-2.5 py-0.5 rounded-full font-semibold transition-all cursor-pointer ${
                     seriesMode === "net"
-                      ? "bg-emerald-500/25 text-emerald-200 shadow-[0_0_10px_rgba(52,211,153,0.2)]"
+                      ? "bg-emerald-500/25 text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.22)]"
                       : "text-slate-400 hover:text-white"
                   }`}
                 >
@@ -365,72 +437,119 @@ export default function CashFlowChart({
         </div>
       </div>
 
-      {/* Main Chart Body (+ Executive Breakdown Card in Full Mode) */}
+      {/* Interactive Telemetry Arc Canvas (+ Executive Asset Mix Card in Full Mode) */}
       <div className={`relative mt-2 ${!isCompact && assetBreakdown ? "grid gap-4 lg:grid-cols-12 items-center" : ""}`}>
         <div className={!isCompact && assetBreakdown ? "lg:col-span-8" : ""}>
           <svg
+            ref={svgRef}
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="w-full h-auto block select-none overflow-visible"
+            className="w-full h-auto block select-none overflow-visible cursor-crosshair touch-pan-y"
             role="img"
-            aria-label={`6-month cash flow arc graph showing ${activePoint.fullMonth} net cash flow of ${usd(activePoint.net)}`}
-            onMouseLeave={() => setHoveredIdx(null)}
+            aria-label={`6-month cash flow telemetry arc graph showing ${activePoint.fullMonth} net cash flow of ${usd(activePoint.net)}`}
+            onMouseMove={(e) => handlePointerScrub(e.clientX)}
+            onMouseLeave={() => setScrubIdx(null)}
+            onClick={(e) => handlePointerScrub(e.clientX)}
           >
             <defs>
-              {/* Primary Hero Net Cash Flow Gradient: Orchid Violet -> Electric Sky -> Cyan -> Radiant Emerald */}
+              {/* Reusable hero path definition for native SVG <mpath> traveling comet */}
+              <path id={netPathRefId} d={geometry.netPath} />
+
+              {/* Precision Micro-Dot Matrix Pattern (masked strictly inside the Net Cash Flow area!) */}
+              <pattern id={patDotMatrix} x="0" y="0" width="9" height="9" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="0.95" fill="#38BDF8" fillOpacity="0.48" />
+              </pattern>
+
+              {/* Vertical fade mask so the dot matrix dissolves gracefully into dark obsidian */}
+              <linearGradient id={gradDotMask} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+
+              <mask id={maskDotFade}>
+                <rect x={padLeft} y={padTop} width={plotW} height={plotH} fill={`url(#${gradDotMask})`} />
+              </mask>
+
+              {/* Clip path for the Net Cash Flow area fill */}
+              <clipPath id={clipNetArea}>
+                <path d={geometry.netArea} />
+              </clipPath>
+
+              {/* Split-Horizon Clip Paths: full brilliance left of scrubber, ethereal ghost right of scrubber */}
+              <clipPath id={clipActiveLeft}>
+                <rect x={0} y={0} width={isScrubbing ? splitX : svgW} height={svgH} />
+              </clipPath>
+
+              <clipPath id={clipGhostRight}>
+                <rect
+                  x={isScrubbing ? splitX : svgW}
+                  y={0}
+                  width={isScrubbing ? Math.max(0, svgW - splitX) : 0}
+                  height={svgH}
+                />
+              </clipPath>
+
+              {/* Iridescent Hero Fiber-Optic Gradient: Orchid Violet -> Sapphire -> Luminous Cyan -> Radiant Emerald */}
               <linearGradient id={gradNetStroke} x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="#C084FC" />
-                <stop offset="32%" stopColor="#60A5FA" />
-                <stop offset="68%" stopColor="#22D3EE" />
+                <stop offset="30%" stopColor="#60A5FA" />
+                <stop offset="66%" stopColor="#22D3EE" />
                 <stop offset="100%" stopColor="#34D399" />
               </linearGradient>
 
               <linearGradient id={gradNetFill} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.26" />
-                <stop offset="45%" stopColor="#34D399" stopOpacity="0.11" />
-                <stop offset="100%" stopColor="#070B16" stopOpacity="0" />
+                <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.28" />
+                <stop offset="48%" stopColor="#34D399" stopOpacity="0.1" />
+                <stop offset="100%" stopColor="#060913" stopOpacity="0" />
               </linearGradient>
 
-              {/* Upper Gross Inflow Arc Gradient: Royal Indigo -> Ice Blue */}
+              {/* Upper Gross Inflow Silk Gradient */}
               <linearGradient id={gradInflowStroke} x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#818CF8" stopOpacity="0.85" />
-                <stop offset="55%" stopColor="#60A5FA" stopOpacity="0.92" />
-                <stop offset="100%" stopColor="#7DD3FC" stopOpacity="1" />
+                <stop offset="0%" stopColor="#818CF8" stopOpacity="0.72" />
+                <stop offset="55%" stopColor="#60A5FA" stopOpacity="0.88" />
+                <stop offset="100%" stopColor="#7DD3FC" stopOpacity="0.96" />
               </linearGradient>
 
               <linearGradient id={gradInflowFill} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.11" />
-                <stop offset="70%" stopColor="#6366F1" stopOpacity="0.02" />
-                <stop offset="100%" stopColor="#070B16" stopOpacity="0" />
+                <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.09" />
+                <stop offset="65%" stopColor="#6366F1" stopOpacity="0.015" />
+                <stop offset="100%" stopColor="#060913" stopOpacity="0" />
               </linearGradient>
 
-              {/* Lower Operating Expense Arc Gradient: Coral Rose -> Magenta Pink */}
+              {/* Lower Operating Expense Coral-Magenta Gradient */}
               <linearGradient id={gradExpenseStroke} x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#F472B6" stopOpacity="0.78" />
-                <stop offset="55%" stopColor="#FB7185" stopOpacity="0.88" />
-                <stop offset="100%" stopColor="#FDA4AF" stopOpacity="0.95" />
+                <stop offset="0%" stopColor="#E879F9" stopOpacity="0.65" />
+                <stop offset="55%" stopColor="#FB7185" stopOpacity="0.82" />
+                <stop offset="100%" stopColor="#FDA4AF" stopOpacity="0.92" />
               </linearGradient>
 
               <linearGradient id={gradExpenseFill} x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#FB7185" stopOpacity="0.13" />
-                <stop offset="100%" stopColor="#070B16" stopOpacity="0" />
+                <stop offset="0%" stopColor="#FB7185" stopOpacity="0.1" />
+                <stop offset="100%" stopColor="#060913" stopOpacity="0" />
               </linearGradient>
 
-              {/* Vertical Soft Light Beam for Active Month */}
+              {/* Luminous Vertical Spotlight Beam */}
               <linearGradient id={gradBeam} x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
-                <stop offset="25%" stopColor="#38BDF8" stopOpacity="0.45" />
-                <stop offset="85%" stopColor="#34D399" stopOpacity="0.32" />
+                <stop offset="22%" stopColor="#38BDF8" stopOpacity="0.55" />
+                <stop offset="78%" stopColor="#34D399" stopOpacity="0.4" />
                 <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
               </linearGradient>
 
-              {/* Ambient Ribbon Bloom Filter */}
-              <filter id={filterSoftBloom} x="-15%" y="-35%" width="130%" height="170%">
-                <feGaussianBlur stdDeviation="5.5" />
+              {/* Soft Radial Glow for Traveling Energy Comet */}
+              <radialGradient id={gradCometHalo}>
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                <stop offset="35%" stopColor="#67E8F9" stopOpacity="0.6" />
+                <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
+              </radialGradient>
+
+              {/* Multi-Layer Optical Filters */}
+              <filter id={filterSoftBloom} x="-15%" y="-40%" width="130%" height="180%">
+                <feGaussianBlur stdDeviation="6.5" />
               </filter>
 
-              {/* Precision Crisp Line Glow */}
               <filter id={filterCrispGlow} x="-15%" y="-25%" width="130%" height="150%">
-                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feGaussianBlur stdDeviation="2.1" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
@@ -438,7 +557,7 @@ export default function CashFlowChart({
               </filter>
             </defs>
 
-            {/* Whisper-Quiet Horizontal Hairline Guides + Monospace Y-Axis */}
+            {/* Whisper-Fine Horizontal Baseline & Mid/Top Reference Guides */}
             {geometry.yTicks.map((tick, idx) => {
               const y = geometry.yFor(tick);
               return (
@@ -448,15 +567,15 @@ export default function CashFlowChart({
                     x2={svgW - padRight}
                     y1={y}
                     y2={y}
-                    stroke={idx === 0 ? "rgba(255,255,255,0.11)" : "rgba(255,255,255,0.055)"}
+                    stroke={idx === 0 ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)"}
                     strokeWidth="1"
-                    strokeDasharray={idx === 0 ? undefined : "2 5"}
+                    strokeDasharray={idx === 0 ? undefined : "2 6"}
                   />
                   <text
                     x={padLeft - 10}
                     y={y + 3.5}
                     textAnchor="end"
-                    fill="rgba(148,163,184,0.68)"
+                    fill="rgba(148,163,184,0.62)"
                     fontSize={isCompact ? "9.5" : "10.5"}
                     fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                   >
@@ -466,113 +585,205 @@ export default function CashFlowChart({
               );
             })}
 
-            {/* LAYER 1: Upper Gross Inflow Companion Flow Arc */}
-            {seriesMode === "all" && (
-              <g>
-                <path d={geometry.inflowArea} fill={`url(#${gradInflowFill})`} className="transition-all duration-300" />
+            {/* === RIGHT-OF-SCRUBBER ETHEREAL GHOST HORIZON (when scrubbing earlier months) === */}
+            {isScrubbing && (
+              <g clipPath={`url(#${clipGhostRight})`} opacity="0.28">
+                {seriesMode === "all" && (
+                  <>
+                    <path
+                      d={geometry.inflowPath}
+                      fill="none"
+                      stroke={`url(#${gradInflowStroke})`}
+                      strokeWidth="1.5"
+                      strokeDasharray="3 4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={geometry.expensePath}
+                      fill="none"
+                      stroke={`url(#${gradExpenseStroke})`}
+                      strokeWidth="1.4"
+                      strokeDasharray="3 4"
+                      strokeLinecap="round"
+                    />
+                  </>
+                )}
+                <path d={geometry.netArea} fill={`url(#${gradNetFill})`} opacity="0.45" />
                 <path
-                  d={geometry.inflowPath}
+                  d={geometry.netPath}
                   fill="none"
-                  stroke={`url(#${gradInflowStroke})`}
-                  strokeWidth={isCompact ? "1.75" : "2"}
+                  stroke={`url(#${gradNetStroke})`}
+                  strokeWidth={isCompact ? "2.4" : "2.8"}
                   strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="transition-all duration-300"
                 />
               </g>
             )}
 
-            {/* LAYER 2: Lower Operating Expense Companion Flow Arc */}
-            {seriesMode === "all" && (
-              <g>
-                <path d={geometry.expenseArea} fill={`url(#${gradExpenseFill})`} className="transition-all duration-300" />
-                <path
-                  d={geometry.expensePath}
-                  fill="none"
-                  stroke={`url(#${gradExpenseStroke})`}
-                  strokeWidth={isCompact ? "1.65" : "1.85"}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="transition-all duration-300"
+            {/* === ACTIVE FULL-RADIANCE LEFT HORIZON (100% width by default, splits live on scrub) === */}
+            <g clipPath={`url(#${clipActiveLeft})`}>
+              {/* Companion Arc 1: Upper Gross Inflow */}
+              {seriesMode === "all" && (
+                <g>
+                  <path d={geometry.inflowArea} fill={`url(#${gradInflowFill})`} />
+                  <motion.path
+                    d={geometry.inflowPath}
+                    fill="none"
+                    stroke={`url(#${gradInflowStroke})`}
+                    strokeWidth={isCompact ? "1.65" : "1.9"}
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </g>
+              )}
+
+              {/* Companion Arc 2: Lower Operating Expenses */}
+              {seriesMode === "all" && (
+                <g>
+                  <path d={geometry.expenseArea} fill={`url(#${gradExpenseFill})`} />
+                  <motion.path
+                    d={geometry.expensePath}
+                    fill="none"
+                    stroke={`url(#${gradExpenseStroke})`}
+                    strokeWidth={isCompact ? "1.55" : "1.8"}
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ duration: 1.05, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                  />
+                </g>
+              )}
+
+              {/* Masked Telemetry Dot-Matrix Shimmer Strictly Inside Net Cash Flow Area */}
+              <g clipPath={`url(#${clipNetArea})`}>
+                <rect
+                  x={padLeft}
+                  y={padTop}
+                  width={plotW}
+                  height={plotH}
+                  fill={`url(#${patDotMatrix})`}
+                  mask={`url(#${maskDotFade})`}
                 />
               </g>
-            )}
 
-            {/* LAYER 3: Hero Net Cash Flow Silk Area + Ambient Bloom + Crisp Gradient Arc */}
-            <path d={geometry.netArea} fill={`url(#${gradNetFill})`} className="transition-all duration-300" />
-            <path
-              d={geometry.netPath}
-              fill="none"
-              stroke={`url(#${gradNetStroke})`}
-              strokeWidth={isCompact ? "6" : "7.5"}
-              strokeLinecap="round"
-              opacity="0.34"
-              filter={`url(#${filterSoftBloom})`}
-              className="transition-all duration-300"
-            />
-            <path
-              d={geometry.netPath}
-              fill="none"
-              stroke={`url(#${gradNetStroke})`}
-              strokeWidth={isCompact ? "2.75" : "3.2"}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              filter={`url(#${filterCrispGlow})`}
-              className="transition-all duration-300"
-            />
+              {/* Soft Vertical Area Veil Under Hero Net Cash Flow Curve */}
+              <path d={geometry.netArea} fill={`url(#${gradNetFill})`} />
 
-            {/* Active Column Luminous Vertical Beam */}
-            {activeNetPt && (
-              <rect
-                x={activeNetPt.x - 0.75}
-                y={padTop - 6}
-                width={1.5}
-                height={plotH + 6}
-                fill={`url(#${gradBeam})`}
+              {/* Hero Fiber-Optic Net Cash Flow Arc: Ambient Bloom + Crisp Gradient + Specular Filament */}
+              <path
+                d={geometry.netPath}
+                fill="none"
+                stroke={`url(#${gradNetStroke})`}
+                strokeWidth={isCompact ? "7.5" : "9"}
+                strokeLinecap="round"
+                opacity="0.32"
+                filter={`url(#${filterSoftBloom})`}
               />
+              <motion.path
+                d={geometry.netPath}
+                fill="none"
+                stroke={`url(#${gradNetStroke})`}
+                strokeWidth={isCompact ? "2.8" : "3.25"}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter={`url(#${filterCrispGlow})`}
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.15, ease: [0.16, 1, 0.3, 1] }}
+              />
+              {/* Razor-fine white inner glass highlight along the arc spine */}
+              <motion.path
+                d={geometry.netPath}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="0.75"
+                strokeLinecap="round"
+                opacity="0.45"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 1.15, ease: [0.16, 1, 0.3, 1] }}
+              />
+
+              {/* Traveling Light Comet Gliding Smoothly Along the Live Net Cash Flow Arc */}
+              <g className="pointer-events-none">
+                <circle r={isCompact ? 9 : 11} fill={`url(#${gradCometHalo})`} opacity="0.75">
+                  <animateMotion
+                    dur="4.6s"
+                    repeatCount="indefinite"
+                    calcMode="spline"
+                    keyTimes="0;1"
+                    keySplines="0.42 0 0.58 1"
+                  >
+                    <mpath href={`#${netPathRefId}`} />
+                  </animateMotion>
+                </circle>
+                <circle r={isCompact ? 2.4 : 2.8} fill="#FFFFFF">
+                  <animateMotion
+                    dur="4.6s"
+                    repeatCount="indefinite"
+                    calcMode="spline"
+                    keyTimes="0;1"
+                    keySplines="0.42 0 0.58 1"
+                  >
+                    <mpath href={`#${netPathRefId}`} />
+                  </animateMotion>
+                </circle>
+              </g>
+            </g>
+
+            {/* Spring-Animated Luminous Vertical Spotlight Beam */}
+            {activeNetPt && (
+              <motion.g
+                initial={false}
+                animate={{ x: activeNetPt.x }}
+                transition={{ type: "spring", stiffness: 360, damping: 32 }}
+              >
+                <rect x={-0.875} y={padTop - 8} width={1.75} height={plotH + 10} fill={`url(#${gradBeam})`} />
+              </motion.g>
             )}
 
-            {/* Companion Arc Data Points (Inflow & OpEx) */}
+            {/* Companion Arc Jewel Nodes (Inflow & OpEx) */}
             {seriesMode === "all" &&
               data.map((d, i) => {
                 const isActive = i === activeIndex;
+                const isFuture = isScrubbing && i > activeIndex;
                 const inPt = geometry.inflowPts[i];
                 const exPt = geometry.expensePts[i];
                 return (
-                  <g key={`companion-pts-${d.month}`} className="pointer-events-none">
-                    {/* Inflow Node */}
-                    {isActive && (
-                      <circle cx={inPt.x} cy={inPt.y} r={7.5} fill="rgba(96,165,250,0.22)" />
-                    )}
+                  <g
+                    key={`companion-pts-${d.month}`}
+                    className="pointer-events-none"
+                    opacity={isFuture ? 0.35 : 1}
+                  >
+                    {isActive && <circle cx={inPt.x} cy={inPt.y} r={7.5} fill="rgba(96,165,250,0.22)" />}
                     <circle
                       cx={inPt.x}
                       cy={inPt.y}
-                      r={isActive ? 3.8 : 2.3}
-                      fill={isActive ? "#7DD3FC" : "#0B1224"}
+                      r={isActive ? 3.8 : 2.1}
+                      fill={isActive ? "#7DD3FC" : "#080D1C"}
                       stroke={isActive ? "#FFFFFF" : "#60A5FA"}
-                      strokeWidth={isActive ? 1.6 : 1.4}
+                      strokeWidth={isActive ? 1.7 : 1.3}
                     />
-                    {/* Expense Node */}
-                    {isActive && (
-                      <circle cx={exPt.x} cy={exPt.y} r={7} fill="rgba(251,113,133,0.22)" />
-                    )}
+
+                    {isActive && <circle cx={exPt.x} cy={exPt.y} r={7} fill="rgba(251,113,133,0.22)" />}
                     <circle
                       cx={exPt.x}
                       cy={exPt.y}
-                      r={isActive ? 3.6 : 2.2}
-                      fill={isActive ? "#FDA4AF" : "#0B1224"}
+                      r={isActive ? 3.6 : 2.1}
+                      fill={isActive ? "#FDA4AF" : "#080D1C"}
                       stroke={isActive ? "#FFFFFF" : "#FB7185"}
-                      strokeWidth={isActive ? 1.6 : 1.4}
+                      strokeWidth={isActive ? 1.7 : 1.3}
                     />
                   </g>
                 );
               })}
 
-            {/* Primary Net Cash Flow Jewel Nodes + Interactive Month Hit Zones */}
+            {/* Hero Net Cash Flow Jewel Nodes + Accessible Month Controls */}
             {data.map((d, i) => {
               const pt = geometry.netPts[i];
               const isActive = i === activeIndex;
-              const hitX = pt.x - geometry.hitWidth / 2;
+              const isFuture = isScrubbing && i > activeIndex;
               return (
                 <g
                   key={d.month}
@@ -580,54 +791,51 @@ export default function CashFlowChart({
                   tabIndex={0}
                   role="button"
                   aria-label={`${d.fullMonth}: Net cash flow ${usd(d.net)}, inflow ${usd(d.inflow)}, expenses ${usd(d.expenses)}`}
-                  onMouseEnter={() => setHoveredIdx(i)}
-                  onFocus={() => setHoveredIdx(i)}
-                  onClick={() => setHoveredIdx(i)}
+                  onFocus={() => setScrubIdx(i)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setScrubIdx(i);
+                  }}
                 >
-                  {/* Generous Full-Height Hit Zone */}
-                  <rect
-                    x={hitX}
-                    y={padTop - 10}
-                    width={geometry.hitWidth}
-                    height={plotH + 38}
-                    fill="transparent"
-                  />
-
-                  {/* Concentric Luminous Halo Rings on Active Point */}
+                  {/* Concentric Breathing Aura on Active Node */}
                   {isActive && (
                     <>
-                      <circle
+                      <motion.circle
                         cx={pt.x}
                         cy={pt.y}
-                        r={isCompact ? 13 : 15}
-                        fill={d.isLive ? "rgba(52,211,153,0.12)" : "rgba(56,189,248,0.12)"}
+                        r={isCompact ? 14 : 17}
+                        fill={d.isLive ? "rgba(52,211,153,0.14)" : "rgba(56,189,248,0.14)"}
+                        animate={{ scale: [0.92, 1.12, 0.92], opacity: [0.7, 1, 0.7] }}
+                        transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+                        style={{ transformOrigin: `${pt.x}px ${pt.y}px` }}
                       />
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r={isCompact ? 8 : 9.5}
-                        fill={d.isLive ? "rgba(52,211,153,0.24)" : "rgba(56,189,248,0.24)"}
+                        r={isCompact ? 8.5 : 10}
+                        fill={d.isLive ? "rgba(52,211,153,0.28)" : "rgba(56,189,248,0.26)"}
                       />
                     </>
                   )}
 
-                  {/* Precision Jewel Data Point */}
+                  {/* Precision Center Jewel */}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isActive ? (isCompact ? 4.6 : 5.4) : 3.2}
-                    fill={isActive ? (d.isLive ? "#34D399" : "#22D3EE") : "#0A1022"}
+                    r={isActive ? (isCompact ? 4.8 : 5.6) : 3}
+                    fill={isActive ? (d.isLive ? "#34D399" : "#22D3EE") : "#080D1C"}
                     stroke={isActive ? "#FFFFFF" : d.isLive ? "#34D399" : "#38BDF8"}
-                    strokeWidth={isActive ? 2.2 : 1.9}
+                    strokeWidth={isActive ? 2.2 : 1.75}
+                    opacity={isFuture ? 0.4 : 1}
                     className="transition-all duration-200"
                   />
 
                   {/* X-Axis Month Label */}
                   <text
                     x={pt.x}
-                    y={svgH - 7}
+                    y={svgH - 8}
                     textAnchor="middle"
-                    fill={isActive ? "#FFFFFF" : d.isLive ? "#6EE7B7" : "rgba(148,163,184,0.72)"}
+                    fill={isActive ? "#FFFFFF" : d.isLive ? "#6EE7B7" : "rgba(148,163,184,0.68)"}
                     fontSize={isCompact ? "10" : "11"}
                     fontWeight={isActive || d.isLive ? "700" : "500"}
                     fontFamily="ui-sans-serif, system-ui, sans-serif"
@@ -638,31 +846,114 @@ export default function CashFlowChart({
               );
             })}
 
-            {/* Floating Frosted-Glass Value Callout Next to Active Net Jewel */}
+            {/* Spring-Animated Frosted-Glass Floating Telemetry HUD */}
             {activeNetPt && activeInflowPt && activeExpensePt && (
-              <g className="pointer-events-none">
-                <rect
-                  x={pillX}
-                  y={pillY}
-                  width={pillW}
-                  height={pillH}
-                  rx={8}
-                  fill="rgba(8,13,28,0.92)"
-                  stroke={activePoint.isLive ? "rgba(52,211,153,0.65)" : "rgba(56,189,248,0.6)"}
-                  strokeWidth="1"
-                />
-                <text
-                  x={pillX + pillW / 2}
-                  y={pillY + 13.4}
-                  textAnchor="middle"
-                  fill={activePoint.isLive ? "#A7F3D0" : "#E0F2FE"}
-                  fontSize="10"
-                  fontWeight="700"
-                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                >
-                  +{usdAxis(activePoint.net)}
-                </text>
-              </g>
+              <motion.g
+                className="pointer-events-none"
+                initial={false}
+                animate={{ x: hudX, y: hudY }}
+                transition={{ type: "spring", stiffness: 360, damping: 32 }}
+              >
+                {isCompact ? (
+                  <>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={hudW}
+                      height={hudH}
+                      rx={9}
+                      fill="rgba(7,12,26,0.92)"
+                      stroke={activePoint.isLive ? "rgba(52,211,153,0.65)" : "rgba(56,189,248,0.6)"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={hudW / 2}
+                      y={14.5}
+                      textAnchor="middle"
+                      fill={activePoint.isLive ? "#A7F3D0" : "#E0F2FE"}
+                      fontSize="10.5"
+                      fontWeight="700"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      +{usdAxis(activePoint.net)}
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={hudW}
+                      height={hudH}
+                      rx={11}
+                      fill="rgba(7,12,26,0.94)"
+                      stroke={activePoint.isLive ? "rgba(52,211,153,0.55)" : "rgba(56,189,248,0.5)"}
+                      strokeWidth="1"
+                    />
+                    {/* Top specular shimmer line inside HUD */}
+                    <line
+                      x1={10}
+                      x2={hudW - 10}
+                      y1={1}
+                      y2={1}
+                      stroke="rgba(255,255,255,0.28)"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={10}
+                      y={15}
+                      fill="#94A3B8"
+                      fontSize="9"
+                      fontWeight="700"
+                      fontFamily="ui-sans-serif, system-ui, sans-serif"
+                    >
+                      {activePoint.isLive ? "DEC · LIVE" : activePoint.fullMonth.toUpperCase()}
+                    </text>
+                    <text
+                      x={hudW - 10}
+                      y={15}
+                      textAnchor="end"
+                      fill="#34D399"
+                      fontSize="9"
+                      fontWeight="700"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      {marginPct}% NOI
+                    </text>
+                    <text
+                      x={10}
+                      y={34}
+                      fill="#FFFFFF"
+                      fontSize="13.5"
+                      fontWeight="800"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      +{usd(activePoint.net)}
+                    </text>
+                    <text
+                      x={10}
+                      y={49}
+                      fill="#7DD3FC"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      In {usdAxis(activePoint.inflow)}
+                    </text>
+                    <text
+                      x={hudW - 10}
+                      y={49}
+                      textAnchor="end"
+                      fill="#FDA4AF"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                    >
+                      Ex -{usdAxis(activePoint.expenses)}
+                    </text>
+                  </>
+                )}
+              </motion.g>
             )}
           </svg>
         </div>
@@ -728,11 +1019,11 @@ export default function CashFlowChart({
         )}
       </div>
 
-      {/* Sleek Flow-Line Legend Footer */}
+      {/* Ultra-Clean Flow-Line Legend Footer */}
       <div className="relative mt-1.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
         <div className="flex items-center gap-3.5">
           <span className="inline-flex items-center gap-1.5 text-slate-200 font-medium">
-            <span className="w-4 h-[2.5px] rounded-full bg-gradient-to-r from-violet-400 via-cyan-400 to-emerald-400 shadow-[0_0_8px_rgba(34,211,238,0.65)]" />
+            <span className="w-4 h-[2.5px] rounded-full bg-gradient-to-r from-violet-400 via-cyan-400 to-emerald-400 shadow-[0_0_8px_rgba(34,211,238,0.7)]" />
             Net Cash Flow
           </span>
           {seriesMode === "all" && (
@@ -742,14 +1033,14 @@ export default function CashFlowChart({
                 Gross Inflow
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-[2px] rounded-full bg-gradient-to-r from-pink-400 to-rose-300" />
+                <span className="w-3.5 h-[2px] rounded-full bg-gradient-to-r from-fuchsia-400 to-rose-300" />
                 OpEx
               </span>
             </>
           )}
         </div>
         <span className="text-slate-500">
-          {isCompact ? "Tap or hover any node · live with rent & lot" : "Hover or tap any data point · updates live as you log rent or assign stalls"}
+          {isCompact ? "Scrub or tap timeline · live with rent & lot" : "Scrub across months · updates live as you log rent or assign stalls"}
         </span>
       </div>
     </div>
