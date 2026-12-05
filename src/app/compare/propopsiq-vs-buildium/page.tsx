@@ -167,7 +167,7 @@ export default function PropOpsVsBuildiumPage() {
             </h1>
             <p className="mt-5 text-base sm:text-lg text-slate-300 leading-relaxed">
               Buildium is a heavyweight accounting platform built for large third-party PMCs — with pricing that climbs per unit plus EFT, eSignature, and mandatory onboarding fees.{" "}
-              <b className="text-white">PropOpsIQ</b> gives 5–150 unit owners flat per-property pricing ($29–$149/mo), visual parking lot grids, and zero-login mobile apps for maintenance &amp; cleaning crews.
+              <b className="text-white">PropOpsIQ</b> gives owners running apartments, residential rentals, commercial suites — or a mix of all three — flat per-property pricing ($29–$149/mo), visual parking lot grids, and zero-login mobile apps for maintenance &amp; cleaning crews.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/test-drive" className="oiq-btn text-sm sm:text-base">

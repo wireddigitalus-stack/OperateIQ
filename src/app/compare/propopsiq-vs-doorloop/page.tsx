@@ -158,8 +158,8 @@ export default function PropOpsVsDoorLoopPage() {
               PropOpsIQ vs. DoorLoop: <span className="oiq-grad-text">Skip the $199+/mo Floor &amp; Sales Gate</span>
             </h1>
             <p className="mt-5 text-base sm:text-lg text-slate-300 leading-relaxed">
-              With DoorLoop moving new customers onto per-unit minimums starting near $199–$299/mo, small and mid-size apartment owners are looking for a faster, flatter alternative.{" "}
-              <b className="text-white">PropOpsIQ</b> starts at $29/mo, lets you explore a live 35-unit building with zero signup, and includes visual parking lot grids and cleaner turnover boards out of the box.
+              With DoorLoop moving new customers onto per-unit minimums starting near $199–$299/mo, small and mid-size owners running apartments, residential homes, commercial suites — or a mix of all three — want a flatter, simpler platform.{" "}
+              <b className="text-white">PropOpsIQ</b> starts at $29/mo, lets you explore a live 35-unit portfolio with zero signup, and includes visual parking lot grids and cleaner turnover boards out of the box.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/test-drive" className="oiq-btn text-sm sm:text-base">

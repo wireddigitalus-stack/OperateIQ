@@ -132,7 +132,7 @@ export default function ParkingTurnoverGuidePage() {
               Best Software for <span className="oiq-grad-text">Apartment Parking &amp; Turnover Management</span>
             </h1>
             <p className="mt-5 text-base sm:text-lg text-slate-300 leading-relaxed">
-              Most landlord software stops at rent collection — leaving apartment parking stalls on messy spreadsheets and unit turnovers buried in group texts. Here is how top platforms compare in 2026, and how a visual parking lot grid + crew PIN turnover board protects your NOI.
+              Most landlord software stops at rent collection — leaving apartment and commercial plaza parking stalls on messy spreadsheets and unit turnovers buried in group texts. Here is how top platforms compare in 2026, whether you manage apartments, commercial spaces, residential rentals, or a mix of all three.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/test-drive?tab=parking" className="oiq-btn text-sm sm:text-base">

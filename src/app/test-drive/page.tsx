@@ -36,10 +36,10 @@ export default async function TestDrivePage({
               <Sparkles size={13} /> Interactive Test Drive · Zero Signup or Email Required
             </span>
             <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-              Test-Drive a <span className="oiq-grad-text">35-Unit Building</span> Right Now
+              Test-Drive a <span className="oiq-grad-text">35-Unit Mixed Portfolio</span> Right Now
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300">
-              Click any unit in Maple Ridge Apartments, dispatch or complete maintenance tickets, check off cleaner turnovers, assign stalls on the 38-bay visual parking lot grid, and log rent payments live.
+              Filter by Apartments (24), Commercial Suites (6), or Residential Homes (5) — or view all 35 together. Dispatch maintenance tickets, complete cleaner turnovers, assign stalls on the 38-bay visual parking lot grid, and log rent live.
             </p>
           </div>
 

@@ -6,7 +6,7 @@ import { TRIAL_DAYS } from "@/lib/plans";
 import { FEATURES } from "@/components/marketing/features";
 import PricingTable from "@/components/marketing/PricingTable";
 import HeroPropertyBackground from "@/components/marketing/HeroPropertyBackground";
-import InteractiveSandbox from "@/components/marketing/InteractiveSandbox";
+import HeroPreviewCard from "@/components/marketing/HeroPreviewCard";
 import ProWebsiteShowcaseCard from "@/components/marketing/ProWebsiteShowcaseCard";
 
 export const metadata: Metadata = {
@@ -47,24 +47,24 @@ export default function HomePage() {
             Property Operations,<br /><span className="oiq-grad-text">Intelligence Platform.</span>
           </h1>
           <p className="mt-6 text-lg md:text-xl text-slate-300 max-w-2xl mx-auto drop-shadow-sm font-medium">
-            Rent, tenants, maintenance tickets, cleaner turnovers, visual parking lot grids and reporting — built for small and mid-size property owners.
+            Apartments, residential rentals, commercial suites — or any mix of the three. Rent, maintenance tickets, cleaner turnovers, and visual parking lot grids in one simple platform.
           </p>
-          <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="#test-drive" className="oiq-btn text-base shadow-xl">
+          <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/test-drive" className="oiq-btn text-base shadow-xl">
               <Play size={16} /> Test Drive 35-Unit Demo
-            </a>
+            </Link>
             <Link href="/signup" className="oiq-btn-ghost text-base backdrop-blur-md">
               Start {TRIAL_DAYS}-day free trial <ArrowRight size={17} />
             </Link>
           </div>
-          <p className="mt-4 text-xs text-slate-400 font-medium">
-            Click around the 35-unit demo below right now — no email or signup required
+          <p className="mt-3 text-xs text-slate-400 font-medium">
+            Filter the live preview below by Apartments, Commercial, or Residential — no signup required
           </p>
         </div>
 
-        {/* Interactive No-Signup 35-Unit Building Test Drive */}
+        {/* Compact Mobile-First Interactive Portfolio Preview */}
         <div className="relative z-10">
-          <InteractiveSandbox embedded />
+          <HeroPreviewCard />
         </div>
       </section>
 

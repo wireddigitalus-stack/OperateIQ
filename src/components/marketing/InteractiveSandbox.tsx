@@ -13,12 +13,14 @@ import {
   Clock,
   DollarSign,
   ExternalLink,
+  Home,
   KeyRound,
   Plus,
   RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
+  Store,
   UserCheck,
   Wrench,
   Zap,
@@ -31,6 +33,7 @@ import {
   SANDBOX_BUILDING,
   type CleaningStatus,
   type PaymentMethod,
+  type PortfolioFilter,
   type SandboxCleaningTask,
   type SandboxParkingStall,
   type SandboxTab,
@@ -55,6 +58,7 @@ export default function InteractiveSandbox({
   embedded = false,
 }: InteractiveSandboxProps) {
   const [activeTab, setActiveTab] = useState<SandboxTab>(initialTab);
+  const [assetFilter, setAssetFilter] = useState<PortfolioFilter>("all");
   const [units, setUnits] = useState<SandboxUnit[]>(INITIAL_UNITS);
   const [tickets, setTickets] = useState<SandboxTicket[]>(INITIAL_TICKETS);
   const [cleaningTasks, setCleaningTasks] = useState<SandboxCleaningTask[]>(INITIAL_CLEANING_TASKS);
@@ -103,30 +107,50 @@ export default function InteractiveSandbox({
     setParkingSearch("");
     setRentFilter("all");
     setShowNewTicketForm(false);
+    setAssetFilter("all");
     setInteractions(0);
-    setToast("Demo reset to default 35-unit Maple Ridge Apartments state.");
+    setToast("Demo reset to default 35-unit mixed portfolio (Apartments + Commercial + Residential).");
   };
 
-  // Live computed metrics
+  const scopedUnits = useMemo(
+    () => (assetFilter === "all" ? units : units.filter((u) => u.assetType === assetFilter)),
+    [units, assetFilter]
+  );
+  const scopedTickets = useMemo(
+    () => (assetFilter === "all" ? tickets : tickets.filter((t) => t.assetType === assetFilter)),
+    [tickets, assetFilter]
+  );
+  const scopedCleaning = useMemo(
+    () => (assetFilter === "all" ? cleaningTasks : cleaningTasks.filter((c) => c.assetType === assetFilter)),
+    [cleaningTasks, assetFilter]
+  );
+  const scopedStalls = useMemo(
+    () => (assetFilter === "all" ? stalls : stalls.filter((s) => s.assetType === assetFilter)),
+    [stalls, assetFilter]
+  );
+
+  // Live computed metrics (reactive to asset filter)
   const metrics = useMemo(() => {
-    const occupiedUnits = units.filter((u) => u.status === "occupied");
+    const occupiedUnits = scopedUnits.filter((u) => u.status === "occupied");
     const scheduledRent = occupiedUnits.reduce((sum, u) => sum + u.monthlyRent, 0);
     const collectedRent = occupiedUnits
       .filter((u) => u.rentStatus === "paid")
       .reduce((sum, u) => sum + u.monthlyRent, 0);
     const unpaidCount = occupiedUnits.filter((u) => u.rentStatus === "due" || u.rentStatus === "late").length;
-    const openTickets = tickets.filter((t) => t.status !== "completed");
+    const openTickets = scopedTickets.filter((t) => t.status !== "completed");
     const urgentTickets = openTickets.filter((t) => t.priority === "urgent" || t.priority === "high").length;
-    const activeTurnovers = units.filter((u) => u.status === "turnover").length;
-    const assignedResidentStalls = stalls.filter((s) => s.status === "assigned").length;
-    const openStalls = stalls.filter((s) => s.status === "open").length;
-    const violationStalls = stalls.filter((s) => s.status === "violation").length;
-    const monthlyParkingRev = stalls
+    const activeTurnovers = scopedUnits.filter((u) => u.status === "turnover").length;
+    const assignedResidentStalls = scopedStalls.filter((s) => s.status === "assigned").length;
+    const openStalls = scopedStalls.filter((s) => s.status === "open").length;
+    const violationStalls = scopedStalls.filter((s) => s.status === "violation").length;
+    const monthlyParkingRev = scopedStalls
       .filter((s) => s.status === "assigned")
       .reduce((sum, s) => sum + s.monthlyFee, 0);
-    const occupancyPct = ((occupiedUnits.length / units.length) * 100).toFixed(1);
+    const occupancyPct = scopedUnits.length > 0 ? ((occupiedUnits.length / scopedUnits.length) * 100).toFixed(1) : "0.0";
     const collectionPct = scheduledRent > 0 ? ((collectedRent / scheduledRent) * 100).toFixed(1) : "100.0";
     return {
+      totalUnits: scopedUnits.length,
+      totalStalls: scopedStalls.length,
       occupiedCount: occupiedUnits.length,
       occupancyPct,
       scheduledRent,
@@ -141,7 +165,7 @@ export default function InteractiveSandbox({
       violationStalls,
       monthlyParkingRev,
     };
-  }, [units, tickets, stalls]);
+  }, [scopedUnits, scopedTickets, scopedStalls]);
 
   const openTicketsByUnit = useMemo(() => {
     const map = new Map<string, SandboxTicket[]>();
@@ -196,9 +220,12 @@ export default function InteractiveSandbox({
     const cleanTitle = newTicketTitle.trim();
     if (!cleanTitle) return;
     const nextNum = 413 + tickets.length - INITIAL_TICKETS.length;
+    const matchedUnit = units.find((u) => u.unit === newTicketUnit);
     const created: SandboxTicket = {
       id: `TKT-${nextNum}`,
       unit: newTicketUnit,
+      propertyName: matchedUnit?.propertyName || "Maple Ridge Apartments",
+      assetType: matchedUnit?.assetType || "apartments",
       title: cleanTitle,
       category: newTicketCategory,
       priority: newTicketPriority,
@@ -266,7 +293,16 @@ export default function InteractiveSandbox({
     const targetUnit = units.find((u) => u.unit === assignUnitChoice);
     if (!targetUnit) return;
     const stall = stalls.find((s) => s.id === stallId);
-    const fee = stall?.zone === "ev" ? 85 : stall?.zone === "covered" ? 65 : stall?.zone === "surface" ? 45 : 0;
+    const fee =
+      stall?.zone === "ev"
+        ? 85
+        : stall?.zone === "commercial"
+          ? 75
+          : stall?.zone === "covered"
+            ? 65
+            : stall?.zone === "surface"
+              ? 45
+              : 0;
 
     setStalls((prev) =>
       prev.map((s) =>
@@ -342,27 +378,27 @@ export default function InteractiveSandbox({
 
   // Filtered lists
   const filteredUnits = useMemo(() => {
-    return units.filter((u) => {
+    return scopedUnits.filter((u) => {
       if (unitFilter === "paid") return u.rentStatus === "paid";
       if (unitFilter === "unpaid") return u.rentStatus === "due" || u.rentStatus === "late";
       if (unitFilter === "turnover") return u.status === "turnover" || u.status === "ready";
       if (unitFilter === "ticket") return (openTicketsByUnit.get(u.unit)?.length || 0) > 0;
       return true;
     });
-  }, [units, unitFilter, openTicketsByUnit]);
+  }, [scopedUnits, unitFilter, openTicketsByUnit]);
 
   const filteredTickets = useMemo(() => {
-    if (ticketFilter === "all") return tickets;
-    return tickets.filter((t) => t.status === ticketFilter);
-  }, [tickets, ticketFilter]);
+    if (ticketFilter === "all") return scopedTickets;
+    return scopedTickets.filter((t) => t.status === ticketFilter);
+  }, [scopedTickets, ticketFilter]);
 
   const filteredCleaning = useMemo(() => {
-    return cleaningTasks.filter((t) => {
+    return scopedCleaning.filter((t) => {
       if (cleanerFilter !== "all" && t.cleaner !== cleanerFilter) return false;
       if (cleaningTypeFilter !== "all" && t.type !== cleaningTypeFilter) return false;
       return true;
     });
-  }, [cleaningTasks, cleanerFilter, cleaningTypeFilter]);
+  }, [scopedCleaning, cleanerFilter, cleaningTypeFilter]);
 
   const matchesParkingSearch = (s: SandboxParkingStall) => {
     const q = parkingSearch.trim().toLowerCase();
@@ -373,19 +409,19 @@ export default function InteractiveSandbox({
   };
 
   const filteredRentUnits = useMemo(() => {
-    return units.filter((u) => {
+    return scopedUnits.filter((u) => {
       if (u.status !== "occupied") return false;
       if (rentFilter === "unpaid") return u.rentStatus === "due" || u.rentStatus === "late";
       if (rentFilter === "paid") return u.rentStatus === "paid";
       return true;
     });
-  }, [units, rentFilter]);
+  }, [scopedUnits, rentFilter]);
 
   const TABS: Array<{ id: SandboxTab; label: string; shortLabel: string; icon: React.ComponentType<{ size?: number; className?: string }>; badge?: string }> = [
-    { id: "overview", label: "35-Unit Building", shortLabel: "35 Units", icon: Building2, badge: `${metrics.occupiedCount}/35` },
+    { id: "overview", label: "Portfolio Units", shortLabel: "Units", icon: Building2, badge: `${metrics.occupiedCount}/${metrics.totalUnits}` },
     { id: "maintenance", label: "Maintenance Tickets", shortLabel: "Tickets", icon: Wrench, badge: `${metrics.openTicketCount}` },
     { id: "cleaning", label: "Cleaner & Turnovers", shortLabel: "Cleaners", icon: ClipboardCheck, badge: `${metrics.activeTurnovers} turn` },
-    { id: "parking", label: "Parking Lot Grid", shortLabel: "Parking", icon: Car, badge: `${metrics.assignedResidentStalls}/38` },
+    { id: "parking", label: "Parking Lot Grid", shortLabel: "Parking", icon: Car, badge: `${metrics.assignedResidentStalls}/${metrics.totalStalls}` },
     { id: "rent", label: "Rent Roll", shortLabel: "Rent", icon: DollarSign, badge: metrics.unpaidCount > 0 ? `${metrics.unpaidCount} due` : "100%" },
   ];
 
@@ -396,7 +432,7 @@ export default function InteractiveSandbox({
       assigned:
         s.zone === "ev"
           ? "bg-cyan-500/15 border-cyan-400/40 text-cyan-200 hover:border-cyan-300"
-          : s.zone === "ada"
+          : s.zone === "commercial"
             ? "bg-indigo-500/20 border-indigo-400/45 text-indigo-200 hover:border-indigo-300"
             : "bg-sky-500/15 border-sky-400/35 text-sky-200 hover:border-sky-300",
       open: "bg-emerald-500/[0.08] border-emerald-400/35 border-dashed text-emerald-300 hover:bg-emerald-500/15",
@@ -504,6 +540,41 @@ export default function InteractiveSandbox({
           </div>
         </div>
 
+        {/* 1b. Portfolio Asset-Mix Filter Bar */}
+        <div className="px-4 sm:px-6 py-2.5 border-b border-white/[0.08] bg-white/[0.015] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: "all", label: "All Portfolio (35)", icon: Sparkles },
+                { id: "apartments", label: "Apartments (24)", icon: Building2 },
+                { id: "commercial", label: "Commercial (6)", icon: Store },
+                { id: "residential", label: "Residential (5)", icon: Home },
+              ] as const
+            ).map((pill) => {
+              const Icon = pill.icon;
+              const active = assetFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setAssetFilter(pill.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-all cursor-pointer ${
+                    active
+                      ? "bg-sky-500/20 border-sky-400/50 text-white"
+                      : "bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <Icon size={13} className={active ? "text-cyan-300" : "text-slate-500"} />
+                  <span>{pill.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span className="hidden lg:inline text-[11px] text-slate-500">
+            Run one asset type or mix all three in one dashboard
+          </span>
+        </div>
+
         {/* 2. Live Reactive KPI Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-white/[0.06] border-b border-white/[0.08]">
           <button
@@ -538,11 +609,11 @@ export default function InteractiveSandbox({
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-lg sm:text-xl font-bold text-white tabular-nums">{metrics.occupancyPct}%</span>
               <span className="text-[10px] font-bold text-sky-300 bg-sky-400/10 px-1.5 py-0.5 rounded">
-                {metrics.occupiedCount}/35
+                {metrics.occupiedCount}/{metrics.totalUnits}
               </span>
             </div>
             <p className="text-[10px] text-slate-400 mt-0.5">
-              {metrics.activeTurnovers} in turnover · {35 - metrics.occupiedCount - metrics.activeTurnovers} ready
+              {metrics.activeTurnovers} in turnover · {Math.max(0, metrics.totalUnits - metrics.occupiedCount - metrics.activeTurnovers)} ready
             </p>
           </button>
 
@@ -697,22 +768,27 @@ export default function InteractiveSandbox({
                   </div>
                 </div>
 
-                {/* Floors 3 -> 1 stacked like a real building */}
-                {([3, 2, 1] as const).map((floor) => {
-                  const floorUnits = filteredUnits.filter((u) => u.floor === floor);
-                  if (floorUnits.length === 0) return null;
+                {/* Grouped by Property & Floor / Asset Type */}
+                {[
+                  "Maple Ridge · Floor 2",
+                  "Maple Ridge · Floor 1",
+                  "Main St. Plaza · Commercial Suites",
+                  "Oak Hollow · Homes & Duplexes",
+                ].map((group) => {
+                  const groupUnits = filteredUnits.filter((u) => u.groupLabel === group);
+                  if (groupUnits.length === 0) return null;
                   return (
-                    <div key={floor} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3">
+                    <div key={group} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3">
                       <div className="flex items-center justify-between mb-2.5">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Floor {floor}
+                          {group}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          {floorUnits.length} {floorUnits.length === 1 ? "unit" : "units"}
+                          {groupUnits.length} {groupUnits.length === 1 ? "unit" : "units"}
                         </span>
                       </div>
                       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-                        {floorUnits.map((u) => {
+                        {groupUnits.map((u) => {
                           const hasTicket = (openTicketsByUnit.get(u.unit)?.length || 0) > 0;
                           const isSelected = selectedUnitId === u.unit;
                           const tone =
@@ -779,7 +855,7 @@ export default function InteractiveSandbox({
                         Unit #{selectedUnit.unit} · {selectedUnit.layout}
                       </h4>
                       <p className="text-xs text-slate-400">
-                        Floor {selectedUnit.floor} · {selectedUnit.sqft} sq ft · {usd(selectedUnit.monthlyRent)}/mo
+                        {selectedUnit.propertyName} · {selectedUnit.sqft} sq ft · {usd(selectedUnit.monthlyRent)}/mo
                       </p>
                     </div>
                     <span
@@ -1332,9 +1408,17 @@ export default function InteractiveSandbox({
                     </div>
                   </div>
 
-                  {/* East Wing: EV + ADA + Visitor */}
+                  {/* East Wing: Commercial Plaza + EV + Visitor */}
                   <div className="pt-2 border-t border-white/[0.08] grid gap-3 md:grid-cols-12">
-                    <div className="md:col-span-4">
+                    <div className="md:col-span-5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-2">
+                        Commercial Plaza Reserved ($75/mo)
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {stalls.filter((s) => s.zone === "commercial").map(renderStallCell)}
+                      </div>
+                    </div>
+                    <div className="md:col-span-3">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-2">
                         EV Chargers ($85/mo)
                       </div>
@@ -1342,19 +1426,11 @@ export default function InteractiveSandbox({
                         {stalls.filter((s) => s.zone === "ev").map(renderStallCell)}
                       </div>
                     </div>
-                    <div className="md:col-span-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-2">
-                        ADA
-                      </div>
-                      <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
-                        {stalls.filter((s) => s.zone === "ada").map(renderStallCell)}
-                      </div>
-                    </div>
-                    <div className="md:col-span-6">
+                    <div className="md:col-span-4">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-2">
-                        Visitor / Guest Passes (24h Permit)
+                        Visitor / Delivery Bays
                       </div>
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 gap-2">
                         {stalls.filter((s) => s.zone === "visitor").map(renderStallCell)}
                       </div>
                     </div>
