@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Play, Scale } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { TRIAL_DAYS } from "@/lib/plans";
 import { FEATURES } from "@/components/marketing/features";
 import PricingTable from "@/components/marketing/PricingTable";
 import HeroPropertyBackground from "@/components/marketing/HeroPropertyBackground";
-import MockDemoCard from "@/components/marketing/MockDemoCard";
+import InteractiveSandbox from "@/components/marketing/InteractiveSandbox";
 import ProWebsiteShowcaseCard from "@/components/marketing/ProWebsiteShowcaseCard";
 
 export const metadata: Metadata = {
@@ -44,21 +44,27 @@ export default function HomePage() {
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--oiq-cyan)]" /> Meet {BRAND.assistant}, your AI operations assistant
           </span>
           <h1 className="mt-6 text-5xl md:text-7xl font-extrabold tracking-tight text-white leading-[1.05] drop-shadow-md">
-            Property operations,<br /><span className="oiq-grad-text">intelligence Platform.</span>
+            Property Operations,<br /><span className="oiq-grad-text">Intelligence Platform.</span>
           </h1>
           <p className="mt-6 text-lg md:text-xl text-slate-300 max-w-2xl mx-auto drop-shadow-sm font-medium">
-            Rent, tenants, maintenance, cleaning crews, inspections and reporting — one platform built for small and mid-size property owners.
+            Rent, tenants, maintenance tickets, cleaner turnovers, visual parking lot grids and reporting — built for small and mid-size property owners.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/signup" className="oiq-btn text-base shadow-xl">Start {TRIAL_DAYS}-day free trial <ArrowRight size={18} /></Link>
-            <Link href="/features" className="oiq-btn-ghost text-base backdrop-blur-md">See all features</Link>
+            <a href="#sandbox" className="oiq-btn text-base shadow-xl">
+              <Play size={16} /> Try 35-Unit Live Sandbox
+            </a>
+            <Link href="/signup" className="oiq-btn-ghost text-base backdrop-blur-md">
+              Start {TRIAL_DAYS}-day free trial <ArrowRight size={17} />
+            </Link>
           </div>
-          <p className="mt-4 text-xs text-slate-400 font-medium">No credit card required · Cancel anytime</p>
+          <p className="mt-4 text-xs text-slate-400 font-medium">
+            Click around the 35-unit demo below right now — no email or signup required
+          </p>
         </div>
 
-        {/* Clean, Spacious Apple/iOS Frosted Glass Mock Demo Card */}
+        {/* Interactive No-Signup 35-Unit Building Sandbox */}
         <div className="relative z-10">
-          <MockDemoCard />
+          <InteractiveSandbox embedded />
         </div>
       </section>
 
@@ -123,6 +129,62 @@ export default function HomePage() {
                 </summary>
                 <p className="mt-3 text-sm text-slate-400">{f.a}</p>
               </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Compare & Buyer Guides */}
+      <section className="py-20 px-5 border-t border-[var(--oiq-border)] bg-white/[0.015]">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 uppercase tracking-wider">
+                <Scale size={14} /> Side-by-Side Comparisons
+              </span>
+              <h2 className="mt-2 text-2xl md:text-3xl font-bold text-white">
+                Comparing property management software?
+              </h2>
+            </div>
+            <Link href="/compare" className="text-sm font-semibold text-sky-400 hover:text-sky-300 inline-flex items-center gap-1">
+              View all guides <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              {
+                href: "/compare/propopsiq-vs-buildium",
+                tag: "Pricing & Features",
+                title: "PropOpsIQ vs. Buildium",
+                body: "Compare flat per-property pricing ($29–$149/mo) against Buildium's unit-scaled plans, EFT fees, and mandatory onboarding packages.",
+              },
+              {
+                href: "/compare/propopsiq-vs-doorloop",
+                tag: "Pricing & Sandbox",
+                title: "PropOpsIQ vs. DoorLoop",
+                body: "See why 10–100 unit landlords pick flat pricing and an instant no-signup sandbox over DoorLoop's $199+/mo per-door minimums.",
+              },
+              {
+                href: "/compare/apartment-parking-turnover-management",
+                tag: "Buyer's Guide",
+                title: "Best Apartment Parking & Turnover Software",
+                body: "How visual parking lot grids, license plate lookup, and cleaner turnover checklists unlock hidden NOI in 15–100 unit buildings.",
+              },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="oiq-card p-6 hover:border-sky-400/50 transition-all group flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400">{item.tag}</span>
+                  <h3 className="mt-2 text-lg font-bold text-white group-hover:text-sky-300 transition-colors">{item.title}</h3>
+                  <p className="mt-2 text-sm text-slate-400 leading-relaxed">{item.body}</p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-sky-400 group-hover:translate-x-0.5 transition-transform">
+                  Read comparison <ArrowRight size={13} />
+                </span>
+              </Link>
             ))}
           </div>
         </div>

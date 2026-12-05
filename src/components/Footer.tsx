@@ -3,15 +3,46 @@ import Logo from "./Logo";
 import { BRAND } from "@/lib/brand";
 
 const cols = [
-  { title: "Product", links: [["Features", "/features"], ["Pricing", "/pricing"], ["Live Demo", "/demo-site"], ["Start free trial", "/signup"]] },
-  { title: "Resources & Support", links: [["Help & Tech Support", "/help"], ["Blog", "/blog"], ["Contact", "/contact"]] },
-  { title: "Legal", links: [["Privacy", "/privacy"], ["Terms", "/terms"]] },
+  {
+    title: "Product",
+    links: [
+      ["Features", "/features"],
+      ["Pricing", "/pricing"],
+      ["35-Unit Sandbox", "/sandbox"],
+      ["Website Demo", "/demo-site"],
+      ["Start free trial", "/signup"],
+    ],
+  },
+  {
+    title: "Compare",
+    links: [
+      ["PropOpsIQ vs. Buildium", "/compare/propopsiq-vs-buildium"],
+      ["PropOpsIQ vs. DoorLoop", "/compare/propopsiq-vs-doorloop"],
+      ["Parking & Turnover Guide", "/compare/apartment-parking-turnover-management"],
+      ["All Comparisons", "/compare"],
+    ],
+  },
+  {
+    title: "Resources & Support",
+    links: [
+      ["Help & Tech Support", "/help"],
+      ["Blog", "/blog"],
+      ["Contact", "/contact"],
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+    ],
+  },
 ];
 
 export default function Footer() {
   return (
     <footer className="oiq-page border-t border-[var(--oiq-border)]">
-      <div className="mx-auto max-w-7xl px-5 py-14 grid gap-10 md:grid-cols-5">
+      <div className="mx-auto max-w-7xl px-5 py-14 grid gap-10 md:grid-cols-6">
         <div className="md:col-span-2 space-y-4">
           <Logo />
           <p className="text-sm text-slate-400 max-w-sm">{BRAND.tagline} Rent, tenants, maintenance, crews and reporting — with {BRAND.assistant} built in.</p>

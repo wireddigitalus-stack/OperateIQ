@@ -49,11 +49,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const base = BRAND.url.replace(/\/$/, "");
-  const pages = ["", "/features", "/pricing", "/help", "/blog", "/contact", "/signup", "/privacy", "/terms"].map((p) => ({
+  const pages = [
+    { path: "", priority: 1 },
+    { path: "/sandbox", priority: 0.9 },
+    { path: "/features", priority: 0.8 },
+    { path: "/pricing", priority: 0.85 },
+    { path: "/compare", priority: 0.85 },
+    { path: "/compare/propopsiq-vs-buildium", priority: 0.85 },
+    { path: "/compare/propopsiq-vs-doorloop", priority: 0.85 },
+    { path: "/compare/apartment-parking-turnover-management", priority: 0.85 },
+    { path: "/help", priority: 0.7 },
+    { path: "/blog", priority: 0.7 },
+    { path: "/contact", priority: 0.6 },
+    { path: "/signup", priority: 0.7 },
+    { path: "/privacy", priority: 0.4 },
+    { path: "/terms", priority: 0.4 },
+  ].map(({ path: p, priority }) => ({
     url: `${base}${p}`,
     lastModified: new Date(),
     changeFrequency: "weekly" as const,
-    priority: p === "" ? 1 : 0.7,
+    priority,
   }));
 
   let posts: MetadataRoute.Sitemap = [];
